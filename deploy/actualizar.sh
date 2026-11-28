@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Actualiza la web y el CRM en el VPS. Se corre como root:
 #
-#   sudo /opt/punta-norte/deploy/actualizar.sh
+#   sudo /var/www/puntanorte_deptos/deploy/actualizar.sh
 #
-# Los pasos que tocan archivos del proyecto corren como "puntanorte" para no
+# Los pasos que tocan archivos del proyecto corren como "juani" para no
 # dejar archivos de root; el reinicio del servicio necesita root.
 # Si algo falla corta ahí, antes de romper lo que ya andaba.
 set -euo pipefail
 
-APP=/opt/punta-norte
-USUARIO=puntanorte
+APP=/var/www/puntanorte_deptos
+USUARIO=juani
 
 [ "$(id -u)" -eq 0 ] || { echo "Correlo con sudo"; exit 1; }
 cd "$APP"

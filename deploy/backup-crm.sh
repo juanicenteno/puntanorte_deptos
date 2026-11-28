@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Copia de seguridad de la base del CRM (SQLite).
-# Se instala en el cron del usuario puntanorte:
+# Se instala en tu cron:
 #
-#   crontab -e -u puntanorte
-#   30 3 * * * /opt/punta-norte/deploy/backup-crm.sh
+#   crontab -e
+#   30 3 * * * /var/www/puntanorte_deptos/deploy/backup-crm.sh
 #
-# Guarda las últimas 30 copias en /opt/punta-norte/backups.
+# Guarda las últimas 30 copias en /var/www/puntanorte_deptos/backups.
 set -euo pipefail
 
-APP=/opt/punta-norte
+APP=/var/www/puntanorte_deptos
 DESTINO="$APP/backups"
 mkdir -p "$DESTINO"
 

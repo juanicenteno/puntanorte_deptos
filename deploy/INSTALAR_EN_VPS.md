@@ -15,41 +15,84 @@ No se pisan.
 
 ---
 
-## 1. Usuario y carpeta
+## ⚠️ Lo primero: nginx tiene que apuntar a `dist/`, no a la carpeta del proyecto
 
-```bash
-sudo adduser --system --group --home /opt/punta-norte puntanorte
-sudo apt update && sudo apt install -y python3-venv nginx git sqlite3
+El proyecto vive en `/var/www/puntanorte_deptos`, pero **lo único que se
+publica es la subcarpeta `dist/`**. En la config de nginx:
+
+```nginx
+root /var/www/puntanorte_deptos/dist;     # ✅ correcto
+root /var/www/puntanorte_deptos;          # ❌ NUNCA
 ```
 
-Node 20 o más nuevo (para compilar la web):
+Si apunta a la carpeta del proyecto, quedan descargables desde internet:
+
+- `/.env` — con la clave de Web3Forms y el id de la planilla
+- `/crm/credenciales/google-service-account.json` — **la clave privada de Google**
+- `/crm/data/crm.db` — la base entera con todas las reservas
+
+Comprobalo apenas levantes el sitio. Las dos tienen que dar **404**:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://puntanortedeptos.com/.env
+curl -s -o /dev/null -w "%{http_code}\n" https://puntanortedeptos.com/crm/data/crm.db
+```
+
+Si alguna devuelve **200**, cortá el sitio y arreglá el `root` antes de seguir.
+
+---
+
+## 1. Dependencias
+
+El proyecto va en `/var/www/puntanorte_deptos`, con tu usuario como dueño
+para poder subir archivos con FileZilla sin pelear con permisos.
+
+```bash
+sudo apt update && sudo apt install -y python3-venv nginx git sqlite3
+sudo chown -R juani:juani /var/www/puntanorte_deptos
+cd /var/www/puntanorte_deptos
+```
+
+
+Solo si vas a **compilar la web en el VPS**, hace falta Node 20 o más nuevo:
 
 ```bash
 node -v   # si es menor a 20:
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs
 ```
 
-Subir el proyecto a `/opt/punta-norte` (git clone, scp o WinSCP) y darle permisos:
+## 2. Python (obligatorio) y Node (solo si compilás en el VPS)
+
+**Python es para el CRM**, que corre siempre en el servidor:
 
 ```bash
-sudo chown -R puntanorte:puntanorte /opt/punta-norte
-cd /opt/punta-norte
+# 1) crea un Python aislado para este proyecto, para no ensuciar el del sistema
+python3 -m venv /var/www/puntanorte_deptos/venv
+
+# 2) instala adentro lo que usa el CRM:
+#    fastapi, uvicorn, gspread, google-auth y openpyxl
+/var/www/puntanorte_deptos/venv/bin/pip install -r crm/requirements.txt
 ```
 
-## 2. Python y Node
+Sin esto el CRM no arranca y el panel `/admin` no funciona (la web sí).
+
+**Node es solo para compilar la web.** Si ya subiste la carpeta `dist/` ya
+compilada desde tu máquina, **saltealo**: no hace falta Node en el VPS.
 
 ```bash
-sudo -u puntanorte python3 -m venv /opt/punta-norte/venv
-sudo -u puntanorte /opt/punta-norte/venv/bin/pip install -r crm/requirements.txt
-sudo -u puntanorte npm install
+npm install    # solo si vas a compilar acá
 ```
+
+> Compilar en el VPS tiene una ventaja: `deploy/actualizar.sh` hace todo
+> solo (baja cambios, recompila, reinicia). Si compilás en tu máquina, cada
+> cambio en la web hay que volver a subir `dist/` a mano.
 
 ## 3. Claves (.env)
 
 ```bash
-sudo -u puntanorte cp .env.example .env
-sudo -u puntanorte nano .env
-sudo chmod 600 .env
+cp .env.example .env
+nano .env
+chmod 600 .env
 ```
 
 Completar:
@@ -58,21 +101,34 @@ Completar:
 - `GOOGLE_SHEETS_ID` — el id de la planilla de ocupación.
 - `GOOGLE_CREDENCIALES` — dejar `crm/credenciales/google-service-account.json`.
 
-Subir el JSON de la cuenta de servicio y protegerlo:
+Crear la carpeta, subir el JSON con FileZilla y dejarlo privado:
 
 ```bash
-sudo -u puntanorte mkdir -p crm/credenciales
-# subir el archivo a crm/credenciales/google-service-account.json
-sudo chmod 600 crm/credenciales/google-service-account.json
+mkdir -p crm/credenciales
+# ahora sí, subir el archivo con FileZilla a esa carpeta
+chmod 600 crm/credenciales/google-service-account.json
 ```
+
+El `chmod 600` no te molesta para nada: el archivo sigue siendo tuyo, lo
+podés reemplazar por FileZilla cuando quieras. Solo evita que lo lea
+cualquier otro usuario del servidor.
 
 > **Ojo:** el `.env` tiene que existir **antes** de compilar. La clave de
 > Web3Forms se mete dentro del JavaScript en el momento del build.
 
 ## 4. Compilar la web
 
+**Si ya subiste `dist/` compilado desde tu máquina, saltá este paso.** Solo
+verificá que exista y que sea el build nuevo:
+
 ```bash
-sudo -u puntanorte npm run build     # deja todo en dist/
+ls -la /var/www/puntanorte_deptos/dist/index.html
+```
+
+Para compilar en el VPS:
+
+```bash
+npm run build     # deja todo en dist/
 ```
 
 ## 5. El CRM como servicio
@@ -121,8 +177,8 @@ Certbot agrega el bloque 443 y el redirect de HTTP a HTTPS.
 ## 7. Probar la planilla
 
 ```bash
-cd /opt/punta-norte/crm
-sudo -u puntanorte /opt/punta-norte/venv/bin/python sheets.py probar
+cd /var/www/puntanorte_deptos/crm
+/var/www/puntanorte_deptos/venv/bin/python sheets.py probar
 ```
 
 Tiene que decir `Conexion OK`. Si no, el mismo comando explica qué falta.
@@ -136,10 +192,10 @@ si se pierde, se pierden las reservas.
 sudo chmod +x deploy/backup-crm.sh
 sudo crontab -e -u puntanorte
 # agregar:
-30 3 * * * /opt/punta-norte/deploy/backup-crm.sh
+30 3 * * * /var/www/puntanorte_deptos/deploy/backup-crm.sh
 ```
 
-Guarda las últimas 30 copias en `/opt/punta-norte/backups`. Conviene además
+Guarda las últimas 30 copias en `/var/www/puntanorte_deptos/backups`. Conviene además
 bajarlas de vez en cuando al disco de uno.
 
 ## 9. Primer ingreso
@@ -153,8 +209,8 @@ bajarlas de vez en cuando al disco de uno.
 ## Para actualizar después
 
 ```bash
-sudo chmod +x /opt/punta-norte/deploy/actualizar.sh
-sudo /opt/punta-norte/deploy/actualizar.sh
+sudo chmod +x /var/www/puntanorte_deptos/deploy/actualizar.sh
+sudo /var/www/puntanorte_deptos/deploy/actualizar.sh
 ```
 
 Baja los cambios, recompila la web y reinicia el CRM.
@@ -177,3 +233,4 @@ esa opción la cookie de sesión no viaja por HTTP.
 
 **Las reservas no llegan a la planilla**: `python sheets.py probar` desde
 `crm/`. La web y el CRM siguen funcionando igual; la planilla es un espejo.
+
