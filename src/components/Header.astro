@@ -1,14 +1,22 @@
 ---
-import { COMPLEJOS } from "../data/complejos.js";
 const pathname = Astro.url.pathname.replace(/\/$/, "");
+
+const LINKS = [
+    { href: "/", texto: "Inicio" },
+    { href: "/#complejos", texto: "Alojamientos" },
+    { href: "/empresas/", texto: "Empresas" },
+    { href: "/preguntas-frecuentes/", texto: "Preguntas" },
+];
+
+const activo = (href) => pathname === href.replace(/\/$/, "");
 ---
 
 <header id="header">
     <div class="content_header container">
-        <a href="/" class="logo" aria-label="Punta Norte — Inicio">
+        <a href="/" class="logo" aria-label="Punta Norte Deptos — Inicio">
             <img
                 src="/img/logo.webp"
-                alt="Punta Norte Departamentos"
+                alt="Punta Norte Deptos"
                 width="800"
                 height="297"
             />
@@ -16,20 +24,20 @@ const pathname = Astro.url.pathname.replace(/\/$/, "");
 
         <nav class="nav_desktop" aria-label="Navegación principal">
             <ul>
-                <li><a href="/" class={pathname === "" ? "active" : ""}>Inicio</a></li>
                 {
-                    COMPLEJOS.map((c) => (
+                    LINKS.map((l) => (
                         <li>
-                            <a
-                                href={`/complejos/${c.slug}/`}
-                                class={pathname === `/complejos/${c.slug}` ? "active" : ""}
-                            >
-                                {c.nombre}
+                            <a href={l.href} class={activo(l.href) ? "active" : ""}>
+                                {l.texto}
                             </a>
                         </li>
                     ))
                 }
-                <li><a href="/contacto/" class={`cta ${pathname === "/contacto" ? "active" : ""}`}>Cotizar estadía</a></li>
+                <li>
+                    <a href="/contacto/" class={`cta ${activo("/contacto") ? "active" : ""}`}>
+                        Consultar
+                    </a>
+                </li>
             </ul>
         </nav>
 
@@ -42,20 +50,16 @@ const pathname = Astro.url.pathname.replace(/\/$/, "");
 
     <nav class="nav_mobile" aria-label="Navegación móvil">
         <ul>
-            <li><a href="/" class={pathname === "" ? "active" : ""}>Inicio</a></li>
             {
-                COMPLEJOS.map((c) => (
+                LINKS.map((l) => (
                     <li>
-                        <a
-                            href={`/complejos/${c.slug}/`}
-                            class={pathname === `/complejos/${c.slug}` ? "active" : ""}
-                        >
-                            {c.nombre}
+                        <a href={l.href} class={activo(l.href) ? "active" : ""}>
+                            {l.texto}
                         </a>
                     </li>
                 ))
             }
-            <li><a href="/contacto/" class={pathname === "/contacto" ? "active" : ""}>Cotizar estadía</a></li>
+            <li><a href="/contacto/" class={activo("/contacto") ? "active" : ""}>Consultar</a></li>
         </ul>
     </nav>
 </header>
@@ -157,7 +161,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, "");
         .nav_desktop ul {
             display: flex;
             align-items: center;
-            gap: 2.5rem;
+            gap: 2.2rem;
         }
 
         .nav_desktop a {

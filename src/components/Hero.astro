@@ -1,39 +1,36 @@
 ---
-import { COMPLEJOS, TOTAL_DEPARTAMENTOS } from "../data/complejos.js";
-const ubicaciones = [...new Set(COMPLEJOS.map((c) => c.ubicacion))];
+import { COMPLEJOS_PUBLICOS, TOTAL_UNIDADES, paxMaximo } from "../data/complejos.js";
+const paxMax = Math.max(...COMPLEJOS_PUBLICOS.map(paxMaximo));
 ---
 
 <section class="hero">
     <div class="hero_content">
-        <span class="eyebrow">Alojamiento corporativo · Río Negro</span>
-        <h1>Departamentos para empresas en la Costa Atlántica</h1>
+        <span class="eyebrow">Playas Doradas · Río Negro</span>
+        <h1>Tu lugar en la costa patagónica</h1>
         <p>
-            {TOTAL_DEPARTAMENTOS} departamentos equipados en Playas Doradas y Las
-            Grutas para alojar a su personal en comisión, proyectos y obras.
-            Estadías extendidas, convenios y facturación para empresas.
+            Descubrí Playas Doradas, Río Negro, con alternativas de alojamiento
+            equipadas para estadías corporativas, vacaciones en familia y
+            escapadas en pareja. Conocé nuestros complejos y encontrá la opción
+            ideal para tu próxima estadía.
         </p>
         <div class="hero_actions">
-            <a class="btn btn_light" href="/contacto/"><span>Cotizar estadía</span></a>
+            <a class="btn btn_light" href="/empresas/"><span>Estadías para empresas</span></a>
             <a class="btn btn_light" href="#complejos"><span>Ver complejos</span></a>
         </div>
     </div>
 
     <div class="hero_stats">
         <div class="stat">
-            <strong>{TOTAL_DEPARTAMENTOS}</strong>
+            <strong>{TOTAL_UNIDADES}</strong>
             <span>Departamentos</span>
         </div>
         <div class="stat">
-            <strong>{COMPLEJOS.length}</strong>
+            <strong>{COMPLEJOS_PUBLICOS.length}</strong>
             <span>Complejos</span>
         </div>
         <div class="stat">
-            <strong>{ubicaciones.length}</strong>
-            <span>Ubicaciones</span>
-        </div>
-        <div class="stat">
-            <strong>24/7</strong>
-            <span>Atención</span>
+            <strong>{paxMax}</strong>
+            <span>Huéspedes por depto.</span>
         </div>
     </div>
 </section>
@@ -117,7 +114,7 @@ const ubicaciones = [...new Set(COMPLEJOS.map((c) => c.ubicacion))];
 
     @media (min-width: 768px) {
         .hero_stats {
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
         }
     }
 </style>

@@ -1,50 +1,57 @@
 ---
 import Layout from "../../layouts/Layout.astro";
-import BandaEmpresas from "../../components/BandaEmpresas.astro";
-import { COMPLEJOS } from "../../data/complejos.js";
+import {
+    COMPLEJOS_PUBLICOS,
+    LEYENDA_TARIFAS,
+    conIva,
+    fraseTarifa,
+    precio,
+    vendibles,
+} from "../../data/complejos.js";
 import { SITE } from "../../data/site.js";
 
 export function getStaticPaths() {
-    return COMPLEJOS.map((c) => ({ params: { slug: c.slug }, props: { complejo: c } }));
+    return COMPLEJOS_PUBLICOS.map((c) => ({
+        params: { slug: c.slug },
+        props: { complejo: c },
+    }));
 }
 
 const { complejo: c } = Astro.props;
+const unidades = vendibles(c);
 
-const title = `${c.nombre} | Departamentos para empresas en ${c.ubicacion} — ${SITE.name}`;
-const description = `${c.resumen} ${c.departamentos} departamentos equipados en ${c.ubicacion}, ${c.localidad}. Cotizá la estadía de tu equipo.`;
+const title = `${c.nombre} | Departamentos en ${c.ubicacion} — ${SITE.name}`;
+const description = `${c.resumen} ${fraseTarifa(c)}`;
 
 const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LodgingBusiness",
-    name: `${SITE.name} — Complejo ${c.nombre}`,
+    name: `${SITE.name} — ${c.nombre}`,
     description: c.resumen,
     url: new URL(`/complejos/${c.slug}/`, SITE.url).href,
     address: {
         "@type": "PostalAddress",
+        ...(c.direccion ? { streetAddress: c.direccion } : {}),
         addressLocality: c.ubicacion,
         addressRegion: "Río Negro",
         addressCountry: "AR",
     },
-    numberOfRooms: c.departamentos,
+    numberOfRooms: unidades.length,
+    priceRange: `${precio(Math.min(...c.tipologias.map((t) => conIva(t.neto))))} - ${precio(Math.max(...c.tipologias.map((t) => conIva(t.neto))))}`,
 };
 
-const equipamiento = [
-    "Cocina completa con vajilla",
-    "Ropa blanca incluida",
-    "Calefacción",
-    "Wi-Fi",
-    "Limpieza periódica",
-    "Estacionamiento",
-];
+const msg = encodeURIComponent(
+    `Hola, quiero consultar disponibilidad en ${c.nombre}, Playas Doradas.`
+);
 ---
 
 <Layout title={title} description={description} jsonLd={jsonLd}>
-    <section class="detalle_hero">
-        <img src={c.imagen} alt={`Complejo ${c.nombre} en ${c.ubicacion}`} width="1600" height="900" />
+    <section class={`detalle_hero ${c.imagen ? "" : "sin_foto"}`}>
+        {c.imagen && <img src={c.imagen} alt={`Complejo ${c.nombre} en ${c.ubicacion}`} width="1600" height="900" />}
         <div class="detalle_hero_text">
             <span class="eyebrow">{c.ubicacion} · {c.localidad}</span>
-            <h1>Complejo {c.nombre}</h1>
-            <p>{c.departamentos} departamentos · {c.capacidad}</p>
+            <h1>{c.nombre}</h1>
+            <p>{unidades.length} departamentos · {fraseTarifa(c)}</p>
         </div>
     </section>
 
@@ -52,49 +59,119 @@ const equipamiento = [
         <div class="detalle_info">
             <h2 class="section_title">Sobre el complejo</h2>
             <p class="detalle_desc">{c.descripcion}</p>
-            <a class="btn btn_dark" href="/contacto/"><span>Cotizar estadía en {c.nombre}</span></a>
+            <div class="acciones">
+                <a class="btn btn_dark" href="/contacto/"><span>Consultar disponibilidad</span></a>
+                <a class="btn btn_dark" href={`https://wa.me/${SITE.whatsapp}?text=${msg}`} target="_blank" rel="noopener">
+                    <span>WhatsApp</span>
+                </a>
+            </div>
         </div>
-        <aside class="detalle_amenities">
-            <h3>Equipamiento</h3>
+        <aside class="destacados">
+            <h3>Lo que lo distingue</h3>
             <ul>
-                {equipamiento.map((e) => <li>{e}</li>)}
+                {c.destacados.map((d) => <li>{d}</li>)}
             </ul>
         </aside>
     </section>
 
-    <section class="galeria container">
-        <span class="eyebrow">Galería</span>
-        <h2 class="section_title">Las unidades</h2>
-        <div class="galeria_grid">
-            {
-                c.galeria.map((img, i) => (
-                    <img
-                        src={img}
-                        alt={`Complejo ${c.nombre} — foto ${i + 1}`}
-                        loading="lazy"
-                        width="800"
-                        height="500"
-                    />
-                ))
-            }
+    <section class="tarifas container">
+        <span class="eyebrow">Tarifas</span>
+        <h2 class="section_title">Precios por noche</h2>
+        <div class="tabla_scroll">
+            <table>
+            <thead>
+                <tr><th>Tipología</th><th class="num">Por departamento, por noche</th></tr>
+            </thead>
+            <tbody>
+                {
+                    c.tipologias.map((t) => (
+                        <tr>
+                            <td>{t.nombre}</td>
+                            <td class="num precio">{precio(conIva(t.neto))}</td>
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
         </div>
+        <p class="leyenda">{LEYENDA_TARIFAS}</p>
     </section>
+
+    <section class="unidades container">
+        <span class="eyebrow">Unidades</span>
+        <h2 class="section_title">Los departamentos</h2>
+        <div class="tabla_scroll">
+            <table>
+            <thead>
+                <tr>
+                    <th>Unidad</th><th>Tipología</th><th>Camas</th><th class="num">Huéspedes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    unidades.map((u) => (
+                        <tr>
+                            <td><b>{u.nombre}</b></td>
+                            <td>{u.tipo}</td>
+                            <td>{u.camas}</td>
+                            <td class="num">{u.pax}</td>
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+        </div>
+        <p class="leyenda">
+            La unidad exacta se asigna al confirmar la reserva, según disponibilidad.
+        </p>
+    </section>
+
+    {
+        c.galeria.length > 0 && (
+            <section class="galeria container">
+                <span class="eyebrow">Galería</span>
+                <h2 class="section_title">Fotos</h2>
+                <div class="galeria_grid">
+                    {c.galeria.map((img, i) => (
+                        <img
+                            src={img}
+                            alt={`Complejo ${c.nombre} — foto ${i + 1}`}
+                            loading="lazy"
+                            width="800"
+                            height="500"
+                        />
+                    ))}
+                </div>
+            </section>
+        )
+    }
 
     <section class="mapa container">
         <span class="eyebrow">Ubicación</span>
         <h2 class="section_title">{c.ubicacion}, Río Negro</h2>
+        {
+            c.direccion && (
+                <p class="direccion">
+                    {c.direccion}
+                    {c.mapsUrl && (
+                        <>
+                            {" · "}
+                            <a href={c.mapsUrl} target="_blank" rel="noopener">Abrir en Google Maps</a>
+                        </>
+                    )}
+                </p>
+            )
+        }
         <div class="mapa_frame">
             <iframe
-                src={`https://www.google.com/maps?q=${encodeURIComponent(c.mapsQuery)}&output=embed`}
-                title={`Mapa de ${c.ubicacion}`}
+                src={`https://www.google.com/maps?q=${encodeURIComponent(c.coords || c.mapsQuery)}&hl=es&z=16&output=embed`}
+                title={`Mapa de ${c.nombre}, ${c.ubicacion}`}
                 loading="lazy"
                 referrerpolicy="no-referrer-when-downgrade"
                 allowfullscreen
             ></iframe>
         </div>
     </section>
-
-    <BandaEmpresas />
 </Layout>
 
 <style>
@@ -110,6 +187,12 @@ const equipamiento = [
         opacity: 0.45;
     }
 
+    .detalle_hero.sin_foto {
+        min-height: 18rem;
+        display: flex;
+        align-items: center;
+    }
+
     .detalle_hero_text {
         position: absolute;
         inset: 0;
@@ -122,6 +205,11 @@ const equipamiento = [
         color: var(--white);
     }
 
+    .detalle_hero.sin_foto .detalle_hero_text {
+        position: static;
+        padding: 3rem 0;
+    }
+
     .detalle_hero_text h1 {
         font-family: var(--font-display);
         font-size: clamp(2.2rem, 5vw, 3.4rem);
@@ -131,10 +219,8 @@ const equipamiento = [
 
     .detalle_hero_text p {
         margin-top: 0.75rem;
-        font-size: 0.8rem;
+        font-size: 0.85rem;
         font-weight: 300;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
         color: var(--white-70);
     }
 
@@ -153,7 +239,13 @@ const equipamiento = [
         max-width: 62ch;
     }
 
-    .detalle_amenities {
+    .acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .destacados {
         background: var(--white);
         border: 1px solid var(--stone);
         border-top: 2px solid var(--gold);
@@ -161,14 +253,14 @@ const equipamiento = [
         align-self: start;
     }
 
-    .detalle_amenities h3 {
+    .destacados h3 {
         font-family: var(--font-display);
         font-size: 1.3rem;
         font-weight: 600;
         margin-bottom: 1rem;
     }
 
-    .detalle_amenities li {
+    .destacados li {
         font-size: 0.85rem;
         font-weight: 300;
         color: var(--navy-60);
@@ -176,13 +268,72 @@ const equipamiento = [
         border-bottom: 1px solid var(--stone);
     }
 
-    .detalle_amenities li:last-child {
+    .destacados li:last-child {
         border-bottom: none;
     }
 
+    .tarifas,
+    .unidades,
     .galeria,
     .mapa {
         padding: 4rem 0 0;
+    }
+
+    table {
+        width: 100%;
+        margin-top: 2rem;
+        border-collapse: collapse;
+        background: var(--white);
+        border: 1px solid var(--stone);
+        font-size: 0.88rem;
+    }
+
+    th {
+        text-align: left;
+        padding: 0.8rem 1rem;
+        border-bottom: 2px solid var(--stone);
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--navy);
+    }
+
+    td {
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid var(--stone);
+        font-weight: 300;
+        color: var(--navy-60);
+    }
+
+    tr:last-child td {
+        border-bottom: none;
+    }
+
+    .num {
+        text-align: right;
+    }
+
+    .precio {
+        font-weight: 600;
+        color: var(--navy);
+        font-size: 1rem;
+    }
+
+    .direccion {
+        margin-top: 1rem;
+        font-size: 0.9rem;
+        font-weight: 300;
+        color: var(--navy-60);
+    }
+
+    .leyenda {
+        margin-top: 1rem;
+        font-size: 0.75rem;
+        font-weight: 300;
+        line-height: 1.7;
+        color: var(--navy-60);
+        max-width: 70ch;
     }
 
     .galeria_grid {
@@ -225,5 +376,16 @@ const equipamiento = [
         .detalle_hero img {
             height: 30rem;
         }
+    }
+
+    .tabla_scroll {
+        margin-top: 2rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tabla_scroll table {
+        margin-top: 0;
+        min-width: 32rem;
     }
 </style>

@@ -19,3 +19,12 @@ Thumbs.db
 
 # fotos originales sin optimizar (pesadas, ya convertidas a webp en public/img)
 fotos_originales/
+
+# CRM: base de datos local y python
+crm/data/
+__pycache__/
+.venv/
+
+# credenciales de Google (cuenta de servicio) - NUNCA al repo
+crm/credenciales/
+*.json.key

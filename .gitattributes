@@ -1,0 +1,4 @@
+# Los scripts del VPS tienen que quedar con saltos de linea de Unix
+*.sh text eol=lf
+deploy/*.service text eol=lf
+deploy/*.conf text eol=lf

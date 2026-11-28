@@ -1,28 +1,40 @@
 ---
-import { COMPLEJOS } from "../data/complejos.js";
+import {
+    COMPLEJOS_PUBLICOS,
+    LEYENDA_TARIFAS,
+    fraseTarifa,
+    vendibles,
+} from "../data/complejos.js";
 ---
 
 <section class="complejos container" id="complejos">
     <span class="eyebrow">Nuestros complejos</span>
-    <h2 class="section_title">Tres complejos, dos destinos</h2>
+    <h2 class="section_title">Tres complejos en Playas Doradas</h2>
     <div class="grid">
         {
-            COMPLEJOS.map((c) => (
+            COMPLEJOS_PUBLICOS.map((c) => (
                 <article>
                     <a href={`/complejos/${c.slug}/`} class="card_img" aria-label={`Ver complejo ${c.nombre}`}>
-                        <img
-                            src={c.imagen}
-                            alt={`Complejo ${c.nombre} en ${c.ubicacion}`}
-                            loading="lazy"
-                            width="800"
-                            height="500"
-                        />
-                        <span class="badge">{c.departamentos} departamentos</span>
+                        {c.imagen ? (
+                            <img
+                                src={c.imagen}
+                                alt={`Complejo ${c.nombre} en ${c.ubicacion}`}
+                                loading="lazy"
+                                width="800"
+                                height="500"
+                            />
+                        ) : (
+                            <div class="sin_foto">Fotos próximamente</div>
+                        )}
+                        <span class="badge">
+                            {vendibles(c).length} {vendibles(c).length === 1 ? "departamento" : "departamentos"}
+                        </span>
                     </a>
                     <div class="card_body">
                         <span class="card_loc">{c.ubicacion} · {c.localidad}</span>
                         <h3>{c.nombre}</h3>
                         <p>{c.resumen}</p>
+                        <p class="card_precio">{fraseTarifa(c)}</p>
                         <a class="card_link" href={`/complejos/${c.slug}/`}>
                             Ver complejo <span aria-hidden="true">→</span>
                         </a>
@@ -31,6 +43,7 @@ import { COMPLEJOS } from "../data/complejos.js";
             ))
         }
     </div>
+    <p class="leyenda">{LEYENDA_TARIFAS}</p>
 </section>
 
 <style>
@@ -67,6 +80,18 @@ import { COMPLEJOS } from "../data/complejos.js";
 
     article:hover .card_img img {
         transform: scale(1.04);
+    }
+
+    .sin_foto {
+        width: 100%;
+        height: 100%;
+        display: grid;
+        place-items: center;
+        background: var(--stone);
+        color: var(--navy-60);
+        font-size: 0.75rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
     }
 
     .badge {
@@ -110,6 +135,13 @@ import { COMPLEJOS } from "../data/complejos.js";
         font-weight: 300;
         line-height: 1.8;
         color: var(--navy-60);
+    }
+
+    .card_precio {
+        margin-top: 0.9rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: var(--navy);
         flex: 1;
     }
 
@@ -125,6 +157,15 @@ import { COMPLEJOS } from "../data/complejos.js";
 
     .card_link:hover {
         color: var(--gold);
+    }
+
+    .leyenda {
+        margin-top: 1.5rem;
+        font-size: 0.75rem;
+        font-weight: 300;
+        line-height: 1.7;
+        color: var(--navy-60);
+        max-width: 70ch;
     }
 
     @media (min-width: 1024px) {

@@ -1,6 +1,6 @@
 ---
 import { SITE } from "../data/site.js";
-import { COMPLEJOS, TOTAL_DEPARTAMENTOS } from "../data/complejos.js";
+import { COMPLEJOS_PUBLICOS, TOTAL_UNIDADES } from "../data/complejos.js";
 const year = new Date().getFullYear();
 ---
 
@@ -10,30 +10,36 @@ const year = new Date().getFullYear();
             <img
                 class="footer_logo_img"
                 src="/img/logo-white.webp"
-                alt="Punta Norte Departamentos"
+                alt="Punta Norte Deptos"
                 width="800"
                 height="297"
                 loading="lazy"
             />
             <p class="footer_desc">
-                {TOTAL_DEPARTAMENTOS} departamentos equipados para empresas en la
-                Costa Atlántica de Río Negro. Del mismo grupo que Ayres de Calafate
-                y Ayres Dorados Lodge.
+                {TOTAL_UNIDADES} departamentos equipados en Playas Doradas, Río Negro.
+                Turismo, familias y empresas.
             </p>
         </div>
 
-        <nav class="footer_nav" aria-label="Complejos">
-            <p class="footer_title">Complejos</p>
+        <nav class="footer_nav" aria-label="Alojamientos">
+            <p class="footer_title">Alojamientos</p>
             <ul>
                 {
-                    COMPLEJOS.map((c) => (
+                    COMPLEJOS_PUBLICOS.map((c) => (
                         <li>
-                            <a href={`/complejos/${c.slug}/`}>
-                                {c.nombre} — {c.ubicacion}
-                            </a>
+                            <a href={`/complejos/${c.slug}/`}>{c.nombre}</a>
                         </li>
                     ))
                 }
+            </ul>
+        </nav>
+
+        <nav class="footer_nav" aria-label="Secciones">
+            <p class="footer_title">Secciones</p>
+            <ul>
+                <li><a href="/empresas/">Empresas</a></li>
+                <li><a href="/preguntas-frecuentes/">Preguntas frecuentes</a></li>
+                <li><a href="/contacto/">Contacto</a></li>
             </ul>
         </nav>
 
@@ -46,12 +52,20 @@ const year = new Date().getFullYear();
                     </a>
                 </li>
                 <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
-                <li><a href="/contacto/">Solicitar cotización</a></li>
+                {
+                    SITE.instagram && (
+                        <li>
+                            <a href={SITE.instagram} target="_blank" rel="noopener">
+                                Instagram
+                            </a>
+                        </li>
+                    )
+                }
             </ul>
         </div>
     </div>
     <div class="footer_bottom">
-        <p>© {year} {SITE.name} · Playas Doradas &amp; Las Grutas, Río Negro, Argentina</p>
+        <p>© {year} {SITE.name} · Playas Doradas, Río Negro, Argentina</p>
     </div>
 </footer>
 
@@ -117,7 +131,7 @@ const year = new Date().getFullYear();
 
     @media (min-width: 768px) {
         .footer_grid {
-            grid-template-columns: 1.4fr 1fr 1fr;
+            grid-template-columns: 1.6fr 1fr 1fr 1.2fr;
         }
     }
 </style>

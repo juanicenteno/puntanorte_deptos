@@ -1,0 +1,195 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { SITE } from "../data/site.js";
+import { LEYENDA_TARIFAS } from "../data/complejos.js";
+
+const title = `Preguntas frecuentes | ${SITE.name}`;
+const description =
+    "Dudas habituales sobre tarifas, servicios, mascotas y ubicación de los " +
+    "departamentos de Punta Norte Deptos en Playas Doradas, Río Negro.";
+
+// TODO: completar las marcadas con `pendiente` cuando Dirección defina
+// políticas de pago y cancelación, servicios incluidos y mascotas.
+const FAQS = [
+    {
+        p: "¿El precio es por persona?",
+        r: "No. La tarifa es por departamento y por noche, con IVA incluido en el precio final que publicamos. No cobramos por cantidad de huéspedes, siempre que no se supere la capacidad de la unidad.",
+    },
+    {
+        p: "¿Incluye desayuno?",
+        r: "No. Las tarifas son solo de alojamiento; no incluyen desayuno ni comidas.",
+    },
+    {
+        p: "¿Tienen parrilla y estacionamiento?",
+        r: "En Carmela sí: cada departamento tiene patio con parrilla individual y estacionamiento privado. Para El Descanso y Centro de Playa, consultanos y te confirmamos según la unidad.",
+        pendiente: true,
+    },
+    {
+        p: "¿Puedo viajar con mi mascota?",
+        r: "En Carmela admitimos mascotas. Las condiciones las estamos terminando de definir, así que escribinos antes de reservar y lo coordinamos.",
+        pendiente: true,
+    },
+    {
+        p: "¿Qué servicios incluyen los departamentos?",
+        r: "Todas las unidades están equipadas para estadías cortas o largas. El detalle de servicios de cada departamento te lo pasamos al consultar disponibilidad, porque varía según la unidad.",
+        pendiente: true,
+    },
+    {
+        p: "¿Están cerca del mar y de los comercios?",
+        r: "Carmela está frente al mar y El Descanso a 50 metros de Carmela, también próximo a la playa. Centro de Playa está sobre la avenida principal. El centro y los supermercados quedan a 4 o 5 cuadras.",
+    },
+    {
+        p: "¿A qué hora puedo entrar y hasta qué hora me puedo quedar?",
+        r: `El check-in es a partir de las ${SITE.politicas.checkIn} y el check-out hasta las ${SITE.politicas.checkOut}. Si necesitás llegar antes o salir más tarde, avisanos y vemos cómo acomodarlo según la ocupación del día.`,
+    },
+    {
+        p: "¿Qué pasa si tengo que cambiar o cancelar la reserva?",
+        r: `${SITE.politicas.cancelacion} Si te surge algo con menos tiempo, escribinos igual y lo vemos.`,
+    },
+    {
+        p: "¿Cómo se paga?",
+        r: "Las condiciones de pago se confirman al momento de reservar. Escribinos y te las detallamos junto con la disponibilidad y la tarifa.",
+        pendiente: true,
+    },
+    {
+        p: "¿Puedo reservar varios departamentos para un grupo o una empresa?",
+        r: "Sí. Carmela y El Descanso están a 50 metros uno del otro, así que se puede alojar un grupo grande sin dispersarlo. Para empresas armamos una cotización a medida.",
+    },
+];
+
+const faqLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((f) => ({
+        "@type": "Question",
+        name: f.p,
+        acceptedAnswer: { "@type": "Answer", text: f.r },
+    })),
+};
+
+const msg = encodeURIComponent("Hola, tengo una consulta sobre los departamentos.");
+---
+
+<Layout title={title} description={description} jsonLd={faqLd}>
+    <section class="container faq">
+        <span class="eyebrow">Preguntas frecuentes</span>
+        <h1 class="section_title">Lo que más nos preguntan</h1>
+
+        <div class="lista">
+            {
+                FAQS.map((f) => (
+                    <details>
+                        <summary>{f.p}</summary>
+                        <p>{f.r}</p>
+                    </details>
+                ))
+            }
+        </div>
+
+        <p class="leyenda">{LEYENDA_TARIFAS}</p>
+
+        <div class="ayuda">
+            <h2>¿No encontraste tu respuesta?</h2>
+            <p>Escribinos y te contestamos a la brevedad.</p>
+            <div class="acciones">
+                <a class="btn btn_dark" href="/contacto/"><span>Enviar consulta</span></a>
+                <a class="btn btn_dark" href={`https://wa.me/${SITE.whatsapp}?text=${msg}`} target="_blank" rel="noopener">
+                    <span>WhatsApp</span>
+                </a>
+            </div>
+        </div>
+    </section>
+</Layout>
+
+<style>
+    .faq {
+        padding: 4rem 0 0;
+    }
+
+    .lista {
+        margin-top: 2.5rem;
+        border-top: 1px solid var(--stone);
+    }
+
+    details {
+        border-bottom: 1px solid var(--stone);
+        background: var(--white);
+    }
+
+    summary {
+        padding: 1.1rem 1.25rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: var(--navy);
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    summary::after {
+        content: "+";
+        color: var(--gold);
+        font-size: 1.3rem;
+        line-height: 1;
+        flex: 0 0 auto;
+    }
+
+    details[open] summary::after {
+        content: "−";
+    }
+
+    details p {
+        padding: 0 1.25rem 1.25rem;
+        font-size: 0.88rem;
+        font-weight: 300;
+        line-height: 1.85;
+        color: var(--navy-60);
+        max-width: 72ch;
+    }
+
+    .leyenda {
+        margin-top: 1.5rem;
+        font-size: 0.75rem;
+        font-weight: 300;
+        line-height: 1.7;
+        color: var(--navy-60);
+        max-width: 70ch;
+    }
+
+    .ayuda {
+        margin-top: 3.5rem;
+        background: var(--white);
+        border: 1px solid var(--stone);
+        border-top: 2px solid var(--gold);
+        padding: 2.25rem;
+        text-align: center;
+    }
+
+    .ayuda h2 {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+
+    .ayuda p {
+        font-size: 0.88rem;
+        font-weight: 300;
+        color: var(--navy-60);
+        margin-bottom: 1.5rem;
+    }
+
+    .acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        justify-content: center;
+    }
+</style>

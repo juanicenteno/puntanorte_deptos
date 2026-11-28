@@ -1,0 +1,311 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { SITE } from "../data/site.js";
+import {
+    COMPLEJOS_PUBLICOS,
+    LEYENDA_TARIFAS,
+    TOTAL_UNIDADES,
+    conIva,
+    precio,
+    vendibles,
+} from "../data/complejos.js";
+
+const title = `Estadías corporativas | ${SITE.name}`;
+const description =
+    "Alojamiento para empresas y contratistas en Playas Doradas, Río Negro. " +
+    "Departamentos equipados para personal en comisión, obras y proyectos. " +
+    "Cotización corporativa por departamento por noche.";
+
+const msg = encodeURIComponent(
+    "Hola, quiero una cotización corporativa para alojar personal en Playas Doradas."
+);
+
+const sectores = [
+    "Industrial",
+    "Energético",
+    "Portuario",
+    "Minero",
+    "Obra y construcción",
+    "Servicios y logística",
+];
+
+const ventajas = [
+    {
+        titulo: "Capacidad real para equipos",
+        texto: `${TOTAL_UNIDADES} departamentos entre tres complejos, con Carmela y El Descanso a 50 metros uno del otro: alcanza para alojar una cuadrilla completa sin dispersarla.`,
+    },
+    {
+        titulo: "Tarifa por departamento",
+        texto: "Se cobra por unidad y por noche, con IVA incluido. No se cobra por persona, así que el costo no se dispara si el equipo crece.",
+    },
+    {
+        titulo: "Estadías cortas y extendidas",
+        texto: "Desde una noche hasta rotaciones de varias semanas. Para estadías largas o volumen, consultanos por condiciones.",
+    },
+    {
+        titulo: "Un solo interlocutor",
+        texto: "Coordinamos los tres complejos desde el mismo lugar: una sola persona resuelve altas, cambios y extensiones.",
+    },
+    {
+        titulo: "Comprobantes para rendir",
+        texto: "Emitimos factura a nombre de la empresa y llevamos el registro de pagos y saldos de cada estadía.",
+    },
+    {
+        titulo: "Asignación flexible",
+        texto: "Se reserva por tipología y capacidad; la unidad exacta se asigna al confirmar, según la disponibilidad del momento.",
+    },
+];
+---
+
+<Layout title={title} description={description}>
+    <section class="empresas_hero">
+        <div class="container">
+            <span class="eyebrow">Estadías corporativas</span>
+            <h1>Alojamiento para empresas en Playas Doradas</h1>
+            <p>
+                Departamentos equipados para personal en comisión, obras y
+                proyectos en la zona de Sierra Grande, Punta Colorada y la costa
+                de Río Negro. Resolvemos la estadía de su equipo con una sola
+                coordinación.
+            </p>
+            <div class="acciones">
+                <a class="btn btn_light" href="/contacto/"><span>Pedir cotización</span></a>
+                <a class="btn btn_light" href={`https://wa.me/${SITE.whatsapp}?text=${msg}`} target="_blank" rel="noopener">
+                    <span>WhatsApp</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow">Por qué nos eligen</span>
+        <h2 class="section_title">Pensado para la operación</h2>
+        <div class="grid">
+            {
+                ventajas.map((v) => (
+                    <article>
+                        <h3>{v.titulo}</h3>
+                        <p>{v.texto}</p>
+                    </article>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow">Sectores</span>
+        <h2 class="section_title">Con quiénes trabajamos</h2>
+        <ul class="sectores">
+            {sectores.map((s) => <li>{s}</li>)}
+        </ul>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow">Tarifas</span>
+        <h2 class="section_title">Precios por departamento, por noche</h2>
+        <div class="tabla_scroll">
+            <table>
+            <thead>
+                <tr><th>Complejo</th><th>Tipología</th><th class="num">Precio</th></tr>
+            </thead>
+            <tbody>
+                {
+                    COMPLEJOS_PUBLICOS.flatMap((c) =>
+                        c.tipologias.map((t, i) => (
+                            <tr>
+                                <td>{i === 0 ? c.nombre : ""}</td>
+                                <td>{t.nombre}</td>
+                                <td class="num precio">{precio(conIva(t.neto))}</td>
+                            </tr>
+                        ))
+                    )
+                }
+            </tbody>
+        </table>
+        </div>
+        <p class="leyenda">{LEYENDA_TARIFAS}</p>
+        <p class="leyenda">
+            Para estadías prolongadas o varias unidades, escribinos y armamos una
+            cotización a medida.
+        </p>
+    </section>
+
+    <section class="cierre">
+        <div class="container">
+            <h2>¿Cuántas personas necesita alojar?</h2>
+            <p>
+                Contanos fechas, cantidad de personas y si viajan por trabajo, y
+                te respondemos con disponibilidad y tarifa.
+            </p>
+            <a class="btn btn_light" href="/contacto/"><span>Pedir cotización</span></a>
+        </div>
+    </section>
+</Layout>
+
+<style>
+    .empresas_hero {
+        background: var(--navy);
+        color: var(--white);
+        padding: 4.5rem 0;
+    }
+
+    .empresas_hero h1 {
+        font-family: var(--font-display);
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 500;
+        line-height: 1.12;
+        max-width: 20ch;
+        margin-bottom: 1.25rem;
+    }
+
+    .empresas_hero p {
+        font-size: 0.95rem;
+        font-weight: 300;
+        line-height: 1.85;
+        color: var(--white-70);
+        max-width: 58ch;
+        margin-bottom: 2rem;
+    }
+
+    .acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .bloque {
+        padding: 4rem 0 0;
+    }
+
+    .grid {
+        margin-top: 2.5rem;
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    .grid article {
+        background: var(--white);
+        border: 1px solid var(--stone);
+        border-top: 2px solid var(--gold);
+        padding: 1.75rem;
+    }
+
+    .grid h3 {
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin-bottom: 0.6rem;
+    }
+
+    .grid p {
+        font-size: 0.85rem;
+        font-weight: 300;
+        line-height: 1.8;
+        color: var(--navy-60);
+    }
+
+    .sectores {
+        margin-top: 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .sectores li {
+        border: 1px solid var(--navy-30);
+        border-radius: 20px;
+        padding: 0.5rem 1.2rem;
+        font-size: 0.82rem;
+        font-weight: 400;
+        color: var(--navy);
+    }
+
+    table {
+        width: 100%;
+        margin-top: 2rem;
+        border-collapse: collapse;
+        background: var(--white);
+        border: 1px solid var(--stone);
+        font-size: 0.88rem;
+    }
+
+    th {
+        text-align: left;
+        padding: 0.8rem 1rem;
+        border-bottom: 2px solid var(--stone);
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    td {
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid var(--stone);
+        font-weight: 300;
+        color: var(--navy-60);
+    }
+
+    .num { text-align: right; }
+
+    .precio {
+        font-weight: 600;
+        color: var(--navy);
+        font-size: 1rem;
+    }
+
+    .leyenda {
+        margin-top: 1rem;
+        font-size: 0.75rem;
+        font-weight: 300;
+        line-height: 1.7;
+        color: var(--navy-60);
+        max-width: 70ch;
+    }
+
+    .cierre {
+        margin-top: 4rem;
+        background: var(--stone);
+        padding: 3.5rem 0;
+        text-align: center;
+    }
+
+    .cierre h2 {
+        font-family: var(--font-display);
+        font-size: clamp(1.6rem, 4vw, 2.2rem);
+        font-weight: 500;
+        margin-bottom: 0.75rem;
+    }
+
+    .cierre p {
+        font-size: 0.9rem;
+        font-weight: 300;
+        color: var(--navy-60);
+        max-width: 50ch;
+        margin: 0 auto 1.75rem;
+    }
+
+    .cierre .btn {
+        color: var(--navy);
+        border: 1px solid var(--navy-30);
+    }
+
+    @media (min-width: 768px) {
+        .grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 1024px) {
+        .grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .tabla_scroll {
+        margin-top: 2rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tabla_scroll table {
+        margin-top: 0;
+        min-width: 32rem;
+    }
+</style>

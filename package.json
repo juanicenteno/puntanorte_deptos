@@ -4,12 +4,20 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev --host",
+    "crm": "cd crm && python -m uvicorn app:app --port 8091 --reload",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/react": "^4.4.2",
     "@astrojs/sitemap": "^3.2.1",
-    "astro": "^5.15.4"
+    "astro": "^5.15.4",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2"
   }
 }

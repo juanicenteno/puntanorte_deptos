@@ -1,23 +1,23 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { SITE } from "../data/site.js";
-import { COMPLEJOS } from "../data/complejos.js";
+import { COMPLEJOS_PUBLICOS } from "../data/complejos.js";
 
-const title = `Cotizar estadía | ${SITE.name} — Alojamiento para empresas`;
+const title = `Consultas y reservas | ${SITE.name}`;
 const description =
-    "Solicitá una cotización para alojar a tu equipo en Playas Doradas o Las Grutas. Respondemos por email o WhatsApp con disponibilidad y tarifas corporativas.";
-const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa.");
+    "Consultá disponibilidad y tarifas en Playas Doradas, Río Negro. " +
+    "Respondemos por WhatsApp o email con opciones, fotos y precios.";
+const msg = encodeURIComponent("Hola, quiero consultar disponibilidad en Playas Doradas.");
 ---
 
 <Layout title={title} description={description}>
     <section class="contacto container">
         <div class="contacto_intro">
             <span class="eyebrow">Contacto</span>
-            <h1 class="section_title">Cotizá la estadía de tu equipo</h1>
+            <h1 class="section_title">Consultá disponibilidad</h1>
             <p>
-                Contanos cuántas personas viajan, a qué zona y por cuánto
-                tiempo. Te respondemos con disponibilidad, tarifa corporativa y
-                condiciones de facturación.
+                Contanos las fechas y quiénes viajan, y te respondemos con
+                opciones, fotos, tarifas y disponibilidad.
             </p>
             <ul class="contacto_alt">
                 <li>
@@ -27,58 +27,111 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
                 </li>
                 <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
             </ul>
+
+            <div class="ubicacion">
+                <p class="footer_title">Dónde estamos</p>
+                <p>Playas Doradas, Sierra Grande, Río Negro, Argentina.</p>
+                <div class="mapa_frame">
+                    <iframe
+                        src="https://www.google.com/maps?q=Playas%20Doradas%2C%20R%C3%ADo%20Negro%2C%20Argentina&output=embed"
+                        title="Mapa de Playas Doradas"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen></iframe>
+                </div>
+            </div>
         </div>
 
         <form id="quote_form" novalidate>
             <!-- honeypot antispam de Web3Forms: oculto para humanos -->
             <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
             <div class="row">
                 <label>
                     Nombre y apellido *
                     <input type="text" name="nombre" required autocomplete="name" />
                 </label>
                 <label>
-                    Empresa *
-                    <input type="text" name="empresa" required autocomplete="organization" />
-                </label>
-            </div>
-            <div class="row">
-                <label>
                     Email *
                     <input type="email" name="email" required autocomplete="email" />
                 </label>
-                <label>
-                    Teléfono
-                    <input type="tel" name="telefono" autocomplete="tel" />
-                </label>
             </div>
+
             <div class="row">
                 <label>
-                    Zona / complejo
+                    Teléfono / WhatsApp *
+                    <input type="tel" name="telefono" required autocomplete="tel" />
+                </label>
+                <label>
+                    ¿Viajan por...? *
+                    <select name="motivo" required>
+                        <option value="">Elegir...</option>
+                        <option value="Turismo">Turismo</option>
+                        <option value="Trabajo">Trabajo</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="row empresa_row" hidden>
+                <label>
+                    Empresa
+                    <input type="text" name="empresa" autocomplete="organization" />
+                </label>
+            </div>
+
+            <div class="row">
+                <label>
+                    Fecha de ingreso *
+                    <input type="date" name="ingreso" required />
+                </label>
+                <label>
+                    Fecha de egreso *
+                    <input type="date" name="egreso" required />
+                </label>
+            </div>
+
+            <div class="row">
+                <label class="corto">
+                    Adultos *
+                    <input type="number" name="adultos" min="1" max="60" value="2" required />
+                </label>
+                <label class="corto">
+                    Menores
+                    <input type="number" name="menores" min="0" max="30" value="0" />
+                </label>
+                <label>
+                    Edades de los menores
+                    <input type="text" name="edades_menores" placeholder="Ej: 4 y 9 años" />
+                </label>
+            </div>
+
+            <div class="row">
+                <label>
+                    Complejo de preferencia
                     <select name="complejo">
                         <option value="Indistinto">Indistinto</option>
                         {
-                            COMPLEJOS.map((c) => (
-                                <option value={`${c.nombre} (${c.ubicacion})`}>
-                                    {c.nombre} — {c.ubicacion}
-                                </option>
+                            COMPLEJOS_PUBLICOS.map((c) => (
+                                <option value={c.nombre}>{c.nombre}</option>
                             ))
                         }
                     </select>
                 </label>
                 <label>
-                    Cantidad de personas
-                    <input type="number" name="personas" min="1" max="99" />
+                    ¿Viajan con mascota?
+                    <select name="mascotas">
+                        <option value="No">No</option>
+                        <option value="Sí">Sí</option>
+                    </select>
                 </label>
             </div>
+
             <label>
-                Fechas estimadas
-                <input type="text" name="fechas" placeholder="Ej: 15/01 al 15/03, o 'por 6 meses desde febrero'" />
+                Requerimientos especiales
+                <textarea name="requerimientos" rows="3"
+                    placeholder="Accesibilidad, camas adicionales, horario de llegada, lo que necesites."></textarea>
             </label>
-            <label>
-                Mensaje
-                <textarea name="mensaje" rows="5" placeholder="Contanos sobre el proyecto u operación..."></textarea>
-            </label>
+
             <button class="btn btn_solid" type="submit"><span>Enviar consulta</span></button>
             <p class="form_status" role="status" aria-live="polite"></p>
         </form>
@@ -89,10 +142,17 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
     import { SITE } from "../data/site.js";
 
     document.addEventListener("astro:page-load", () => {
-        const form = document.getElementById("quote_form") as HTMLFormElement | null;
+        const form = document.getElementById("quote_form");
         if (!form) return;
-        const status = form.querySelector(".form_status") as HTMLElement;
-        const btn = form.querySelector("button") as HTMLButtonElement;
+        const status = form.querySelector(".form_status");
+        const btn = form.querySelector("button");
+        const motivo = form.querySelector('select[name="motivo"]');
+        const filaEmpresa = form.querySelector(".empresa_row");
+
+        // el campo Empresa solo aparece si viajan por trabajo
+        motivo?.addEventListener("change", () => {
+            filaEmpresa.hidden = motivo.value !== "Trabajo";
+        });
 
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -101,29 +161,36 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
                 return;
             }
 
+            const datos = Object.fromEntries(new FormData(form).entries());
+
+            if (datos.egreso <= datos.ingreso) {
+                status.textContent = "La fecha de egreso tiene que ser posterior a la de ingreso.";
+                status.className = "form_status error";
+                return;
+            }
+
             btn.disabled = true;
             status.textContent = "Enviando...";
             status.className = "form_status";
 
-            const data = Object.fromEntries(new FormData(form).entries());
-
             try {
-                // Web3Forms — sin backend ni SDK: POST directo con la access key
                 const res = await fetch("https://api.web3forms.com/submit", {
                     method: "POST",
                     headers: { "Content-Type": "application/json", Accept: "application/json" },
                     body: JSON.stringify({
                         access_key: SITE.web3forms.accessKey,
-                        subject: `Cotización web — ${data.empresa || "sin empresa"}`,
-                        from_name: "Punta Norte (web)",
-                        ...data,
+                        subject: `Consulta web — ${datos.nombre} (${datos.motivo})`,
+                        from_name: "Punta Norte Deptos (web)",
+                        ...datos,
                     }),
                 });
                 const json = await res.json();
                 if (!res.ok || !json.success) throw new Error(json.message);
-                status.textContent = "¡Consulta enviada! Te respondemos a la brevedad.";
+                status.textContent =
+                    "¡Gracias por comunicarte con Punta Norte Deptos! Recibimos tu consulta y te compartiremos opciones, fotos, tarifas y disponibilidad a la brevedad.";
                 status.classList.add("ok");
                 form.reset();
+                filaEmpresa.hidden = true;
             } catch {
                 status.textContent =
                     "No se pudo enviar. Probá de nuevo o escribinos por WhatsApp.";
@@ -165,11 +232,35 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
         padding-bottom: 0.15rem;
         transition: color 0.3s var(--ease);
         width: fit-content;
-        display: inline-block;
     }
 
     .contacto_alt a:hover {
         color: var(--gold);
+    }
+
+    .ubicacion {
+        margin-top: 2.5rem;
+    }
+
+    .footer_title {
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin-bottom: 0.5rem;
+    }
+
+    .ubicacion p {
+        margin: 0 0 1rem;
+    }
+
+    .mapa_frame iframe {
+        width: 100%;
+        height: 16rem;
+        display: block;
+        border: 0;
+        filter: grayscale(30%);
     }
 
     .hp {
@@ -189,6 +280,7 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
         display: flex;
         flex-direction: column;
         gap: 1.25rem;
+        align-self: start;
     }
 
     .row {
@@ -207,6 +299,10 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
         color: var(--navy);
     }
 
+    label.corto {
+        max-width: 100%;
+    }
+
     input,
     select,
     textarea {
@@ -219,6 +315,8 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
         padding: 0.8rem 1rem;
         outline: none;
         transition: border-color 0.3s var(--ease);
+        width: 100%;
+        margin-top: auto;
     }
 
     input:focus,
@@ -244,6 +342,7 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
         font-size: 0.85rem;
         font-weight: 400;
         min-height: 1.2em;
+        line-height: 1.6;
     }
 
     .form_status.ok {
@@ -257,6 +356,10 @@ const msg = encodeURIComponent("Hola, quiero cotizar alojamiento para mi empresa
     @media (min-width: 640px) {
         .row {
             grid-template-columns: 1fr 1fr;
+        }
+
+        .row:has(.corto) {
+            grid-template-columns: 1fr 1fr 2fr;
         }
     }
 

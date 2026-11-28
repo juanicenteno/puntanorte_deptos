@@ -1,34 +1,92 @@
 // ════════════════════════════════════════════════════════════════════
-// COMPLEJOS — fuente única de datos para cards, páginas y SEO
-// Reemplazar las imágenes placeholder por fotos reales en /public/img/
+// COMPLEJOS, UNIDADES Y TARIFAS — fuente única de datos de la web.
+//
+// Reglas de negocio:
+//  · Las tarifas se cargan en NETO; el precio final con IVA se calcula.
+//    Al público SIEMPRE se muestra el final (ver `precioFinal`).
+//  · El precio es por DEPARTAMENTO por noche, nunca por persona.
+//  · `publicado: false` saca al complejo de toda la web (menú, home,
+//    footer, formulario, sitemap) sin borrar sus datos.
+//  · `vendible: false` deja la unidad fuera de la venta (uso interno).
 // ════════════════════════════════════════════════════════════════════
+
+export const IVA = 0.21;
+
+export const LEYENDA_TARIFAS =
+  'Tarifas en pesos argentinos, por departamento por noche, IVA incluido. ' +
+  'Solo alojamiento, sujetas a disponibilidad y condiciones de reserva.';
+
+/** Precio final con IVA a partir del neto. */
+export const conIva = (neto) => Math.round(neto * (1 + IVA));
+
+/** Formato de moneda argentino: 169400 -> "$169.400" */
+export const precio = (n) => `$${Math.round(n).toLocaleString('es-AR')}`;
+
 export const COMPLEJOS = [
   {
     slug: 'carmela',
     nombre: 'Carmela',
+    publicado: true,
     ubicacion: 'Playas Doradas',
     localidad: 'Sierra Grande, Río Negro',
-    departamentos: 6,
     resumen:
-      'Seis departamentos equipados en Playas Doradas, a minutos de Sierra Grande y Punta Colorada. Ideal para equipos de trabajo en proyectos de la zona.',
+      'Confort y privacidad frente al mar. Departamentos de uno y dos dormitorios ' +
+      'con patios, parrillas y estacionamiento privado.',
     descripcion:
-      'El complejo Carmela cuenta con 6 departamentos completamente equipados en el balneario de Playas Doradas, a 30 km de Sierra Grande. Cada unidad dispone de cocina completa, ropa blanca, calefacción y todo lo necesario para estadías laborales cortas o extendidas. La ubicación permite llegar rápido a los frentes de obra de Sierra Grande y Punta Colorada, con la tranquilidad de alojarse frente al mar.',
-    capacidad: 'Hasta 4 personas por departamento',
+      'Carmela está frente al mar, en Playas Doradas. Es nuestra categoría superior: ' +
+      'departamentos de uno y dos dormitorios con patio propio, parrilla individual y ' +
+      'estacionamiento privado. A 50 metros está El Descanso, así que los grupos grandes ' +
+      'pueden repartirse entre los dos complejos sin alejarse.',
+    destacados: [
+      'Frente al mar',
+      'Patios con parrilla individual',
+      'Estacionamiento privado',
+      'Admite mascotas (condiciones a confirmar)',
+    ],
+    direccion: 'Av. Vito Dumas, Playas Doradas, Río Negro',
+    coords: '-41.6205469,-65.0330127',
+    mapsUrl: 'https://maps.app.goo.gl/LY18wsxF8ybVgsSZ9',
     mapsQuery: 'Playas Doradas, Río Negro, Argentina',
     imagen: '/img/carmela-1.webp',
     galeria: ['/img/carmela-1.webp', '/img/carmela-2.webp'],
+    tipologias: [
+      { id: '1-dorm', nombre: '1 dormitorio', neto: 180000 },
+      { id: '2-dorm', nombre: '2 dormitorios', neto: 220000 },
+    ],
+    unidades: [
+      { nombre: 'Depa 01', tipo: '1 dormitorio', tipologia: '1-dorm', camas: '1 matrimonial + 2 sillones', pax: 4, vendible: true },
+      { nombre: 'Depa 02', tipo: '1 dormitorio', tipologia: '1-dorm', camas: '1 matrimonial + 2 sillones', pax: 4, vendible: true },
+      { nombre: 'Depa 03', tipo: '1 dormitorio', tipologia: '1-dorm', camas: '1 matrimonial + 2 sillones', pax: 4, vendible: true },
+      { nombre: 'Depa 04', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '', pax: null, vendible: false, nota: 'Uso interno' },
+      { nombre: 'Depa 05', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '1 matrimonial + 3 individuales + 1 sillón', pax: 6, vendible: true },
+      { nombre: 'Depa 06', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '2 matrimoniales + 1 sillón', pax: 5, vendible: true },
+      { nombre: 'Depa 07', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '1 matrimonial + 2 individuales', pax: 4, vendible: true },
+    ],
   },
+
   {
     slug: 'el-descanso',
     nombre: 'El Descanso',
+    publicado: true,
     ubicacion: 'Playas Doradas',
     localidad: 'Sierra Grande, Río Negro',
-    departamentos: 8,
     resumen:
-      'Ocho departamentos en Playas Doradas pensados para estadías extendidas de personal: espacios amplios, cocina completa y servicios incluidos.',
+      'Disfrutá tus vacaciones con la comodidad de sentirte en casa. Monoambientes y ' +
+      'departamentos de dos dormitorios para parejas, familias y pequeños grupos.',
     descripcion:
-      'El Descanso suma 8 departamentos en Playas Doradas, pensados para rotaciones de personal y estadías extendidas. Unidades amplias con cocina completa, ropa blanca y limpieza periódica, a 30 km de Sierra Grande. Junto con Carmela, permite alojar equipos numerosos en un mismo balneario, simplificando la logística de la empresa.',
-    capacidad: 'Hasta 4 personas por departamento',
+      'El Descanso está cerca del mar, a 50 metros de Carmela, con un perfil pensado para ' +
+      'familias. Son once unidades entre monoambientes y departamentos de dos dormitorios, ' +
+      'equipadas para estadías de vacaciones o de trabajo. Es el complejo con más capacidad ' +
+      'de los tres, así que es la primera opción para grupos.',
+    destacados: [
+      'Cerca del mar',
+      'A 50 m de Carmela',
+      'Perfil familiar',
+      'Once unidades, la mayor capacidad',
+    ],
+    direccion: 'Av. Prefectura Naval Argentina, Playas Doradas, Río Negro',
+    coords: '-41.6310963,-65.0257669',
+    mapsUrl: 'https://maps.app.goo.gl/CLXFZnuaSmj6ThYu6',
     mapsQuery: 'Playas Doradas, Río Negro, Argentina',
     imagen: '/img/el-descanso-1.webp',
     galeria: [
@@ -38,33 +96,113 @@ export const COMPLEJOS = [
       '/img/el-descanso-4.webp',
       '/img/el-descanso-5.webp',
     ],
+    tipologias: [
+      { id: 'mono', nombre: 'Monoambiente', neto: 140000 },
+      { id: '2-dorm', nombre: '2 dormitorios', neto: 160000 },
+    ],
+    unidades: [
+      { nombre: 'Mono 01', tipo: 'Monoambiente', tipologia: 'mono', camas: '3 individuales', pax: 3, vendible: true },
+      { nombre: 'Mono 02', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial + 1 individual', pax: 3, vendible: true },
+      { nombre: 'Mono 03', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial', pax: 2, vendible: true },
+      { nombre: 'Mono 04', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial + 1 individual', pax: 3, vendible: true },
+      { nombre: 'Mono 05', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial + 1 individual', pax: 3, vendible: true },
+      { nombre: 'Mono 06', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial + 1 individual', pax: 3, vendible: true },
+      { nombre: 'Mono 07', tipo: 'Monoambiente amplio', tipologia: 'mono', camas: '1 matrimonial + 3 individuales', pax: 5, vendible: true },
+      { nombre: 'Depa 08', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '1 matrimonial + 1 individual', pax: 3, vendible: true },
+      { nombre: 'Depa 09', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '1 matrimonial + 2 individuales', pax: 4, vendible: true },
+      { nombre: 'Depa 10', tipo: '2 dormitorios', tipologia: '2-dorm', camas: '1 matrimonial + 2 individuales', pax: 4, vendible: true },
+      { nombre: 'Mono 11', tipo: 'Monoambiente amplio', tipologia: 'mono', camas: '1 matrimonial + 2 individuales', pax: 4, vendible: true },
+    ],
   },
+
+  {
+    slug: 'centro-de-playa',
+    nombre: 'Centro de Playa',
+    publicado: true,
+    ubicacion: 'Playas Doradas',
+    localidad: 'Sierra Grande, Río Negro',
+    resumen:
+      'Comodidad e independencia en una ubicación céntrica. Departamentos para una o dos ' +
+      'personas sobre la avenida principal.',
+    descripcion:
+      'Centro de Playa está sobre la avenida principal de Playas Doradas, a pasos de los ' +
+      'comercios. Son dos departamentos para una o dos personas, con cama matrimonial: la ' +
+      'opción más práctica para una pareja o para quien viaja solo por trabajo y quiere ' +
+      'tener todo cerca.',
+    destacados: [
+      'Sobre la avenida principal',
+      'A pasos de los comercios',
+      'Para una o dos personas',
+      'Cama matrimonial',
+    ],
+    direccion: 'Quilimbay 460, R8532 Playas Doradas, Río Negro',
+    mapsQuery: 'Quilimbay 460, R8532 Playas Doradas, Río Negro, Argentina',
+    // TODO: faltan fotos reales de este complejo (pedidas a los dueños)
+    imagen: '',
+    galeria: [],
+    tipologias: [
+      { id: 'mono', nombre: 'Monoambiente', neto: 160000 },
+      { id: '1-dorm', nombre: '1 dormitorio', neto: 160000 },
+    ],
+    // Nombres provisorios hasta que los confirmen los dueños
+    unidades: [
+      { nombre: 'Centro 01', tipo: 'Monoambiente', tipologia: 'mono', camas: '1 matrimonial', pax: 2, vendible: true },
+      { nombre: 'Centro 02', tipo: '1 dormitorio', tipologia: '1-dorm', camas: '1 matrimonial', pax: 2, vendible: true },
+    ],
+  },
+
   {
     slug: 'las-grutas',
     nombre: 'Las Grutas',
+    // NO PUBLICAR: pendiente de autorización de Dirección (informe operativo,
+    // sección "lo que no tiene que aparecer"). Los datos quedan acá para poder
+    // activarlo con una sola línea cuando lo autoricen.
+    publicado: false,
     ubicacion: 'Las Grutas',
     localidad: 'San Antonio Oeste, Río Negro',
-    departamentos: 8,
-    resumen:
-      'Ocho departamentos en Las Grutas, a minutos de San Antonio Oeste y el puerto de San Antonio Este. Base ideal para operaciones en la zona del Golfo.',
-    descripcion:
-      'Nuestro complejo en Las Grutas ofrece 8 departamentos equipados a minutos de San Antonio Oeste y del puerto de San Antonio Este. Es la base ideal para empresas con operaciones logísticas, portuarias o de servicios en la zona del Golfo San Matías. Unidades con cocina completa, ropa blanca y todos los servicios, en una ciudad con infraestructura comercial todo el año.',
-    capacidad: 'Hasta 4 personas por departamento',
+    resumen: 'Pendiente de autorización.',
+    descripcion: 'Pendiente de autorización de Dirección.',
+    destacados: [],
     mapsQuery: 'Las Grutas, Río Negro, Argentina',
     imagen: '/img/las-grutas-1.webp',
-    galeria: [
-      '/img/las-grutas-1.webp',
-      '/img/las-grutas-2.webp',
-      '/img/las-grutas-3.webp',
-      '/img/las-grutas-4.webp',
-      '/img/las-grutas-5.webp',
-      '/img/las-grutas-6.webp',
-      '/img/las-grutas-7.webp',
-    ],
+    galeria: [],
+    tipologias: [],
+    unidades: [],
   },
 ];
 
-export const TOTAL_DEPARTAMENTOS = COMPLEJOS.reduce(
-  (sum, c) => sum + c.departamentos,
+// ─── derivados ──────────────────────────────────────────────────────
+
+/** Los únicos que se muestran en la web. */
+export const COMPLEJOS_PUBLICOS = COMPLEJOS.filter((c) => c.publicado);
+
+/** Unidades vendibles de un complejo (excluye las de uso interno). */
+export const vendibles = (c) => c.unidades.filter((u) => u.vendible);
+
+/** Tarifa final más baja del complejo. */
+export const desdeFinal = (c) =>
+  c.tipologias.length ? Math.min(...c.tipologias.map((t) => conIva(t.neto))) : 0;
+
+/** Tarifa final más alta del complejo. */
+export const hastaFinal = (c) =>
+  c.tipologias.length ? Math.max(...c.tipologias.map((t) => conIva(t.neto))) : 0;
+
+/**
+ * Frase de tarifa del informe operativo. Si todas las tipologías valen lo
+ * mismo dice "$X por departamento por noche."; si no, "Desde $X ...".
+ */
+export const fraseTarifa = (c) => {
+  if (!c.tipologias.length) return '';
+  const desde = desdeFinal(c);
+  const prefijo = desde === hastaFinal(c) ? '' : 'Desde ';
+  return `${prefijo}${precio(desde)} por departamento por noche.`;
+};
+
+/** Capacidad máxima entre las unidades vendibles. */
+export const paxMaximo = (c) =>
+  Math.max(0, ...vendibles(c).map((u) => u.pax || 0));
+
+export const TOTAL_UNIDADES = COMPLEJOS_PUBLICOS.reduce(
+  (sum, c) => sum + vendibles(c).length,
   0
 );

@@ -1,42 +1,49 @@
-# Punta Norte — Departamentos corporativos
+# Punta Norte Deptos
 
-Web estática en Astro 5 para la unidad de negocio de departamentos para
-empresas (mismo grupo que Ayres de Calafate y Ayres Dorados Lodge).
+Web y CRM de **Punta Norte Deptos**, departamentos en Playas Doradas,
+Sierra Grande, Río Negro. Turismo, familias y estadías corporativas.
 
-22 departamentos en 3 complejos: **Carmela** (Playas Doradas, 6),
-**El Descanso** (Playas Doradas, 8) y **Las Grutas** (Las Grutas, 8).
+Dominio: **puntanortedeptos.com**
+
+## Complejos y unidades
+
+| Complejo | Unidades vendibles | Notas |
+|---|---|---|
+| Carmela | 6 | Frente al mar. Son 7 unidades; la Depa 04 es de uso interno |
+| El Descanso | 11 | A 50 m de Carmela, perfil familiar |
+| Centro de Playa | 2 | Sobre la avenida principal. Nombres provisorios |
+
+Las Grutas se gestiona en el CRM pero **no se publica**: está pendiente de
+autorización de Dirección (`publicado: false` en `src/data/complejos.js`).
 
 ## Comandos
 
 ```bash
-npm run dev      # servidor de desarrollo
+npm install
+npm run dev      # web y panel (puerto 4321)
+npm run crm      # backend del CRM (puerto 8091) — en otra terminal
 npm run build    # build de producción en dist/
 npm run preview  # previsualizar el build
 ```
 
-## Pendientes antes de publicar
+El panel está en `/admin`. En desarrollo Astro proxea `/api/admin` al
+backend; en el VPS eso lo hace nginx.
 
-1. **`src/data/site.js`** — completar los `TODO`:
-   - Dominio real (también en `astro.config.mjs` → `site` y en `public/robots.txt`)
-   - Email real
-   - **Access key de Web3Forms**: va en `.env` (copiar `.env.example` a
-     `.env` y completar `PUBLIC_WEB3FORMS_ACCESS_KEY`). Sin eso el
-     formulario no envía (WhatsApp funciona igual). Ojo: al ser un sitio
-     estático la key queda visible en el JS publicado (es una key pública
-     por diseño); el `.env` solo la mantiene fuera del repo.
-2. **Textos** — las descripciones de los complejos en `src/data/complejos.js`
-   son un borrador: ajustar capacidades, servicios y datos reales.
-3. **Fotos** — ya están las que pasó el cliente, convertidas a WebP en
-   `public/img/` (originales en `fotos_originales/`, fuera del deploy).
-   Para agregar más: convertir a webp y sumar la ruta en
-   `src/data/complejos.js`.
+## Dónde se edita cada cosa
 
-## Estructura
+- **`src/data/complejos.js`** — complejos, unidades, camas, capacidad y
+  **tarifas**. Las tarifas se cargan en neto y el precio final con IVA se
+  calcula solo. Es el único lugar donde tocar precios.
+- **`src/data/site.js`** — nombre, dominio, WhatsApp, email, Instagram y el
+  mensaje estándar de respuesta a consultas.
+- **`crm/db.py`** — inventario inicial del CRM y usuarios.
 
-- `src/data/` — datos centralizados (sitio y complejos): tocar acá y se
-  actualiza toda la web.
-- `src/pages/complejos/[slug].astro` — genera una página estática por
-  complejo con JSON-LD `LodgingBusiness` (SEO local).
-- Formulario de contacto: Web3Forms vía REST en vanilla JS (sin React,
-  sin backend), con honeypot antispam y fallback a WhatsApp.
-- Sitemap automático (`@astrojs/sitemap`) + robots.txt + canonicals + OG.
+## Pendientes
+
+- Email real de contacto y URL de Instagram (`src/data/site.js`).
+- Fotos de Centro de Playa (no hay ninguna) y más fotos de Carmela (hay 2).
+- Fichas técnicas por unidad, políticas de pago y cancelación, condiciones
+  para mascotas, y contenido de Gastronomía.
+- Secciones todavía no construidas: Destino, Gastronomía, Promociones y
+  galerías por unidad.
+- Configuración de deploy en el VPS.
