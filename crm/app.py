@@ -8,11 +8,15 @@ import datetime as dt
 import os
 import secrets
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import (Cookie, Depends, FastAPI, File, Form, HTTPException,
+                     Response, UploadFile)
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import db
+import exportar
 import sheets
+import voucher
 
 app = FastAPI(title="CRM Punta Norte", docs_url=None, redoc_url=None)
 db.inicializar()
@@ -425,6 +429,7 @@ def detalle_reserva(rid: int, u=Depends(usuario_actual)):
         dict(p)
         for p in con.execute("SELECT * FROM pagos WHERE reserva_id = ? ORDER BY fecha", (rid,))
     ]
+    r["adjuntos"] = adjuntos_de(con, [rid])
     # si forma parte de un grupo (varias unidades reservadas juntas), sumar el conjunto
     if r.get("grupo_id"):
         hermanos = [
@@ -765,6 +770,169 @@ def ver_historial(u=Depends(solo_admin)):
     filas = con.execute("SELECT * FROM historial ORDER BY id DESC LIMIT 300").fetchall()
     con.close()
     return [dict(f) for f in filas]
+
+
+# ────────────────────────────────────────────────────────── exportar
+
+def _datos_export(desde, hasta, canceladas, complejo_id):
+    validar_fechas(desde, hasta)
+    con = db.conectar()
+    try:
+        d = exportar.datos(con, CONSULTA_RESERVAS, fila_reserva,
+                           desde, hasta, bool(canceladas), complejo_id)
+    finally:
+        con.close()
+    return d, exportar.resumen(d)
+
+
+@app.get("/api/admin/export/excel")
+def export_excel(desde: str, hasta: str, canceladas: int = 0, complejo_id: int = 0,
+                 u=Depends(usuario_actual)):
+    """Un libro con tres hojas: Resumen, Reservas y Plano de ocupación."""
+    d, res = _datos_export(desde, hasta, canceladas, complejo_id)
+    archivo = exportar.excel(d, res)
+    nombre = f"punta-norte_{desde}_a_{hasta}.xlsx"
+    return StreamingResponse(
+        archivo,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
+@app.get("/api/admin/export/informe", response_class=HTMLResponse)
+def export_informe(desde: str, hasta: str, canceladas: int = 0, complejo_id: int = 0,
+                   u=Depends(usuario_actual)):
+    """Informe imprimible: se guarda como PDF desde el navegador."""
+    d, res = _datos_export(desde, hasta, canceladas, complejo_id)
+    return HTMLResponse(exportar.informe_html(d, res))
+
+
+# ────────────────────────────────────────────────────────── adjuntos
+
+def adjuntos_de(con, ids):
+    """Archivos de una o varias reservas."""
+    if not ids:
+        return []
+    marcas = ",".join("?" * len(ids))
+    return [
+        dict(a)
+        for a in con.execute(
+            f"SELECT * FROM adjuntos WHERE reserva_id IN ({marcas}) ORDER BY subido DESC",
+            list(ids),
+        )
+    ]
+
+
+@app.post("/api/admin/reservas/{rid}/adjuntos")
+async def subir_adjunto(
+    rid: int,
+    archivo: UploadFile = File(...),
+    categoria: str = Form("factura"),
+    u=Depends(usuario_actual),
+):
+    con = db.conectar()
+    if not con.execute("SELECT 1 FROM reservas WHERE id = ?", (rid,)).fetchone():
+        con.close()
+        raise HTTPException(404, "Reserva inexistente")
+
+    extension = db.ADJUNTOS_TIPOS.get(archivo.content_type or "")
+    if not extension:
+        con.close()
+        raise HTTPException(
+            400,
+            "Formato no permitido. Se aceptan PDF, JPG, PNG y WEBP.",
+        )
+
+    contenido = await archivo.read()
+    if len(contenido) > db.ADJUNTOS_MAX_MB * 1024 * 1024:
+        con.close()
+        raise HTTPException(400, f"El archivo supera los {db.ADJUNTOS_MAX_MB} MB.")
+    if not contenido:
+        con.close()
+        raise HTTPException(400, "El archivo está vacío.")
+
+    os.makedirs(db.CARPETA_ADJUNTOS, exist_ok=True)
+    nombre_disco = f"{rid}-{secrets.token_hex(8)}{extension}"
+    with open(os.path.join(db.CARPETA_ADJUNTOS, nombre_disco), "wb") as f:
+        f.write(contenido)
+
+    original = os.path.basename(archivo.filename or f"adjunto{extension}")
+    cur = con.execute(
+        """INSERT INTO adjuntos (reserva_id, archivo, nombre, tipo, tamanio,
+             categoria, subido_por, subido) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (rid, nombre_disco, original[:120], archivo.content_type, len(contenido),
+         categoria, u["usuario"], db.ahora()),
+    )
+    registrar(con, u["usuario"], "adjuntar", "reserva", rid, f"{categoria}: {original[:60]}")
+    con.commit()
+    con.close()
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.get("/api/admin/adjuntos/{aid}")
+def bajar_adjunto(aid: int, u=Depends(usuario_actual)):
+    con = db.conectar()
+    a = con.execute("SELECT * FROM adjuntos WHERE id = ?", (aid,)).fetchone()
+    con.close()
+    if not a:
+        raise HTTPException(404, "Archivo inexistente")
+    ruta = os.path.join(db.CARPETA_ADJUNTOS, a["archivo"])
+    if not os.path.exists(ruta):
+        raise HTTPException(404, "El archivo ya no está en el servidor")
+    return FileResponse(ruta, media_type=a["tipo"] or "application/octet-stream",
+                        filename=a["nombre"])
+
+
+@app.delete("/api/admin/adjuntos/{aid}")
+def borrar_adjunto(aid: int, u=Depends(usuario_actual)):
+    con = db.conectar()
+    a = con.execute("SELECT * FROM adjuntos WHERE id = ?", (aid,)).fetchone()
+    if not a:
+        con.close()
+        raise HTTPException(404, "Archivo inexistente")
+    con.execute("DELETE FROM adjuntos WHERE id = ?", (aid,))
+    registrar(con, u["usuario"], "borrar adjunto", "reserva", a["reserva_id"], a["nombre"])
+    con.commit()
+    con.close()
+    try:
+        os.remove(os.path.join(db.CARPETA_ADJUNTOS, a["archivo"]))
+    except OSError:
+        pass  # si el archivo ya no está, el registro igual se borró
+    return {"ok": True}
+
+
+# ────────────────────────────────────────────────────────── voucher
+
+@app.get("/api/admin/voucher/{rid}", response_class=HTMLResponse)
+def ver_voucher(rid: int, u=Depends(usuario_actual)):
+    """Voucher imprimible. Si la reserva es parte de un grupo, salen todas
+    sus unidades en el mismo comprobante."""
+    con = db.conectar()
+    fila = con.execute(CONSULTA_RESERVAS + " WHERE r.id = ?", (rid,)).fetchone()
+    if not fila:
+        con.close()
+        raise HTTPException(404, "Reserva inexistente")
+    r = fila_reserva(con, fila)
+
+    if r.get("grupo_id"):
+        filas = con.execute(
+            CONSULTA_RESERVAS + " WHERE r.grupo_id = ? AND r.estado != 'cancelada' ORDER BY r.id",
+            (r["grupo_id"],),
+        ).fetchall()
+        unidades = [fila_reserva(con, f) for f in filas] or [r]
+    else:
+        unidades = [r]
+
+    ids = [x["id"] for x in unidades]
+    marcas = ",".join("?" * len(ids))
+    pagos = [
+        dict(p)
+        for p in con.execute(
+            f"SELECT * FROM pagos WHERE reserva_id IN ({marcas}) ORDER BY fecha", ids
+        )
+    ]
+    con.close()
+    return HTMLResponse(voucher.html_voucher(r, unidades, pagos))
 
 
 # ────────────────────────────────────────────────────────── usuarios (solo admin)

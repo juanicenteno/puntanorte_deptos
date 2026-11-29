@@ -28,3 +28,6 @@ __pycache__/
 # credenciales de Google (cuenta de servicio) - NUNCA al repo
 crm/credenciales/
 *.json.key
+
+# fotos originales sin optimizar: se procesan a webp en public/img/
+public/Fotos del descanso/

@@ -65,6 +65,34 @@ Requisitos en Google:
 El JSON de la cuenta de servicio va en `crm/credenciales/` (ignorado por
 git) y se referencia desde el `.env` de la raíz.
 
+## Exportaciones e informes
+
+Desde el panel, en las pestañas **Plano** y **Reservas**, hay dos botones que
+usan el rango de fechas y los filtros que tengas puestos:
+
+- **Excel** (`GET /api/admin/export/excel`): un libro con tres hojas —
+  *Resumen* (ocupación, facturación, cortes por complejo, origen y motivo),
+  *Reservas* (listado con filtro automático y totales al pie) y
+  *Plano de ocupación* (la grilla pintada por estado).
+- **PDF** (`GET /api/admin/export/informe`): un informe imprimible que se
+  guarda como PDF desde el navegador.
+
+Ambos aceptan `desde`, `hasta`, `canceladas=1` y `complejo_id`.
+
+## Adjuntos (facturas)
+
+Cada reserva admite archivos: PDF, JPG, PNG o WEBP, hasta 10 MB. Se suben
+desde el modal de la reserva y quedan en `crm/data/adjuntos/`, con el
+registro en la tabla `adjuntos`.
+
+Dos cosas a tener en cuenta en el VPS:
+
+1. nginx necesita `client_max_body_size 12m;` en el bloque `/api/admin/`
+   (ya está en `deploy/nginx-puntanortedeptos.com.conf`). Con el valor por
+   defecto las facturas escaneadas fallan con un 413.
+2. El backup tiene que incluir la carpeta `adjuntos`, no solo la base:
+   `deploy/backup-crm.sh` ya se encarga.
+
 ## Pendiente (próximas fases)
 
 - Buscador de disponibilidad público y voucher descargable.

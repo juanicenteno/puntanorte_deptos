@@ -11,6 +11,16 @@ import sqlite3
 
 CARPETA_DATOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 RUTA_DB = os.path.join(CARPETA_DATOS, "crm.db")
+CARPETA_ADJUNTOS = os.path.join(CARPETA_DATOS, "adjuntos")
+
+# Qué se puede adjuntar a una reserva y cuánto puede pesar
+ADJUNTOS_TIPOS = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+ADJUNTOS_MAX_MB = 10
 
 # Estados de una fila de ocupación:
 #   tipo = reserva        -> estado sin_sena (pendiente de pago) | con_sena | cancelada
@@ -118,6 +128,22 @@ CREATE TABLE IF NOT EXISTS pagos (
     creado_por TEXT NOT NULL DEFAULT ''
 );
 
+-- Archivos adjuntos a una reserva (facturas, comprobantes). El archivo en sí
+-- vive en crm/data/adjuntos/; acá queda el registro.
+CREATE TABLE IF NOT EXISTS adjuntos (
+    id INTEGER PRIMARY KEY,
+    reserva_id INTEGER NOT NULL REFERENCES reservas(id),
+    archivo TEXT NOT NULL,          -- nombre en disco (generado, único)
+    nombre TEXT NOT NULL,           -- nombre original, el que ve el usuario
+    tipo TEXT NOT NULL DEFAULT '',  -- content-type
+    tamanio INTEGER NOT NULL DEFAULT 0,
+    categoria TEXT NOT NULL DEFAULT 'factura',
+    subido_por TEXT NOT NULL DEFAULT '',
+    subido TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_adjuntos_reserva ON adjuntos (reserva_id);
+
 CREATE TABLE IF NOT EXISTS historial (
     id INTEGER PRIMARY KEY,
     fecha TEXT NOT NULL,
@@ -182,6 +208,20 @@ TARIFAS_NETAS = {
 def tarifa_final(neto):
     """Lo que se le cobra al cliente: neto + IVA, redondeado."""
     return round(neto * (1 + IVA))
+
+
+# Datos que salen impresos en el voucher. Tienen que coincidir con los de la
+# web (src/data/site.js).
+NEGOCIO = {
+    "nombre": "Punta Norte Deptos",
+    "web": "puntanortedeptos.com",
+    "email": "reservas@puntanortedeptos.com",  # TODO: la casilla real
+    "whatsapp": "+54 9 3764 80-4006",
+    "direccion": "Playas Doradas, Sierra Grande, Río Negro, Argentina",
+    "check_in": "14:00",
+    "check_out": "10:00",
+    "cancelacion": "Cancelación flexible: permite cambios hasta 48 horas antes del check-in.",
+}
 
 
 # Claves provisorias: cada uno la cambia al entrar (botón en el panel)

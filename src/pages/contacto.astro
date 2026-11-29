@@ -13,8 +13,8 @@ const msg = encodeURIComponent("Hola, quiero consultar disponibilidad en Playas 
 <Layout title={title} description={description}>
     <section class="contacto container">
         <div class="contacto_intro">
-            <span class="eyebrow">Contacto</span>
-            <h1 class="section_title">Consultá disponibilidad</h1>
+            <span class="eyebrow reveal">Contacto</span>
+            <h1 class="section_title reveal">Consultá disponibilidad</h1>
             <p>
                 Contanos las fechas y quiénes viajan, y te respondemos con
                 opciones, fotos, tarifas y disponibilidad.
@@ -274,8 +274,10 @@ const msg = encodeURIComponent("Hola, quiero consultar disponibilidad en Playas 
     form {
         position: relative;
         background: var(--white);
-        border: 1px solid var(--stone);
+        border: 1px solid var(--line);
         border-top: 2px solid var(--gold);
+        border-radius: var(--r-md);
+        box-shadow: var(--e2);
         padding: 2.25rem;
         display: flex;
         flex-direction: column;
@@ -311,7 +313,7 @@ const msg = encodeURIComponent("Hola, quiero consultar disponibilidad en Playas 
         font-weight: 300;
         color: var(--navy);
         background: var(--cream);
-        border: 1px solid var(--stone);
+        border: 1px solid var(--line);
         padding: 0.8rem 1rem;
         outline: none;
         transition: border-color 0.3s var(--ease);

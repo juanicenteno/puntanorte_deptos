@@ -27,50 +27,132 @@ const servicios = [
 ];
 ---
 
-<section class="servicios container">
-    <span class="eyebrow">Por qué Punta Norte Deptos</span>
-    <h2 class="section_title">Lo que vas a encontrar</h2>
-    <div class="grid">
-        {
-            servicios.map((s) => (
-                <article>
-                    <h3>{s.titulo}</h3>
-                    <p>{s.texto}</p>
-                </article>
-            ))
-        }
+<section class="servicios">
+    <div class="container split">
+        <!-- columna izquierda fija: el título acompaña la lectura de la lista -->
+        <div class="col_titulo">
+            <div class="col_titulo_inner">
+                <span class="eyebrow reveal">Por qué Punta Norte Deptos</span>
+                <h2 class="section_title reveal" style="--d:90ms">
+                    Lo que vas a encontrar
+                </h2>
+                <p class="col_nota reveal" style="--d:180ms">
+                    Seis cosas que definen cómo trabajamos, y que conviene saber
+                    antes de consultar.
+                </p>
+            </div>
+        </div>
+
+        <ol class="lista_servicios">
+            {
+                servicios.map((s, i) => (
+                    <li class="item reveal" style={`--d:${i * 80}ms`}>
+                        <span class="indice" aria-hidden="true">
+                            {String(i + 1).padStart(2, "0")}
+                        </span>
+                        <div class="item_texto">
+                            <h3>{s.titulo}</h3>
+                            <p>{s.texto}</p>
+                        </div>
+                    </li>
+                ))
+            }
+        </ol>
     </div>
 </section>
 
 <style>
+    /* la sección se separa del resto con un cambio de material:
+       lavado más cálido, grano propio y hairlines arriba y abajo */
     .servicios {
-        padding: 5rem 0 1rem;
+        position: relative;
+        margin-top: var(--sec);
+        padding: var(--sec) 0;
+        background:
+            linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.55),
+                rgba(239, 234, 223, 0.5)
+            );
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
     }
 
-    .grid {
-        margin-top: 3rem;
+    .split {
         display: grid;
-        gap: 1.25rem;
+        gap: 2.5rem;
     }
 
-    article {
-        background: var(--white);
-        border: 1px solid var(--stone);
-        border-top: 2px solid var(--gold);
-        padding: 2rem 1.75rem;
-        transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+    .col_nota {
+        margin-top: 1.5rem;
+        font-size: 0.85rem;
+        font-weight: 300;
+        line-height: 1.85;
+        color: var(--navy-60);
+        max-width: 32ch;
     }
 
-    article:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 32px rgba(20, 36, 46, 0.1);
+    /* ─── lista editorial: filas divididas por hairlines, no 6 cajas ── */
+    .lista_servicios {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .item {
+        position: relative;
+        display: flex;
+        gap: 1.5rem;
+        padding: 1.6rem 1.25rem 1.6rem 0;
+        border-top: 1px solid var(--line);
+        transition:
+            padding-left 0.6s var(--ease-out),
+            background-color 0.6s var(--ease-out);
+    }
+
+    .item:last-child {
+        border-bottom: 1px solid var(--line);
+    }
+
+    /* barra dorada que crece desde arriba al pasar el cursor */
+    .item::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--gold);
+        transform: scaleY(0);
+        transform-origin: top;
+        transition: transform 0.6s var(--ease-glide);
+    }
+
+    .item:hover::before {
+        transform: scaleY(1);
+    }
+
+    .item:hover {
+        padding-left: 1.5rem;
+        background: rgba(255, 255, 255, 0.6);
+    }
+
+    .indice {
+        flex: 0 0 auto;
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        font-weight: 500;
+        line-height: 1.5;
+        color: var(--gold);
+        font-variant-numeric: tabular-nums;
+        transition: color 0.5s var(--ease-out);
     }
 
     h3 {
         font-family: var(--font-display);
-        font-size: 1.3rem;
+        font-size: 1.35rem;
         font-weight: 600;
-        margin-bottom: 0.75rem;
+        line-height: 1.2;
+        margin-bottom: 0.55rem;
     }
 
     p {
@@ -78,17 +160,26 @@ const servicios = [
         font-weight: 300;
         line-height: 1.8;
         color: var(--navy-60);
+        max-width: 56ch;
     }
 
-    @media (min-width: 768px) {
-        .grid {
-            grid-template-columns: repeat(2, 1fr);
+    @media (min-width: 900px) {
+        .split {
+            grid-template-columns: 1fr 1.5fr;
+            gap: 4.5rem;
         }
-    }
 
-    @media (min-width: 1024px) {
-        .grid {
-            grid-template-columns: repeat(3, 1fr);
+        .col_titulo_inner {
+            position: sticky;
+            top: 8.5rem;
+        }
+
+        .lista_servicios {
+            padding-top: 0.5rem;
+        }
+
+        .indice {
+            font-size: 1.25rem;
         }
     }
 </style>

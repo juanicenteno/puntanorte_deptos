@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { agrupar, api, fecha, plata, textoDeptos } from "./api.js";
 
-function Lista({ titulo, lista, vacio, abrirReserva }) {
+function Lista({ titulo, lista, vacio, abrirReserva, tono }) {
   const filas = agrupar(lista);
   return (
-    <div className="caja">
+    <div className={`caja${tono ? " caja_" + tono : ""}`}>
       <h3>{titulo} <span className="contador">{lista.length}</span></h3>
       {filas.length === 0 ? (
         <p className="gris">{vacio}</p>
@@ -66,15 +66,15 @@ export default function Hoy({ version, abrirReserva }) {
       {alertas > 0 && (
         <div className="columnas">
           {d.alertas.senas_vencidas.length > 0 && (
-            <Lista titulo="⚠️ Señas vencidas" lista={d.alertas.senas_vencidas}
+            <Lista titulo="Señas vencidas" tono="alerta" lista={d.alertas.senas_vencidas}
                    vacio="" abrirReserva={abrirReserva} />
           )}
           {d.alertas.llegan_sin_sena.length > 0 && (
-            <Lista titulo="🔔 Llegan en 7 días sin seña" lista={d.alertas.llegan_sin_sena}
+            <Lista titulo="Llegan en 7 días sin seña" tono="aviso" lista={d.alertas.llegan_sin_sena}
                    vacio="" abrirReserva={abrirReserva} />
           )}
           {d.alertas.sin_facturar.length > 0 && (
-            <Lista titulo="🧾 Finalizadas sin facturar" lista={d.alertas.sin_facturar}
+            <Lista titulo="Finalizadas sin facturar" tono="aviso" lista={d.alertas.sin_facturar}
                    vacio="" abrirReserva={abrirReserva} />
           )}
         </div>

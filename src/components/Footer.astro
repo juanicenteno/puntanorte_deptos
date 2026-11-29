@@ -37,6 +37,7 @@ const year = new Date().getFullYear();
         <nav class="footer_nav" aria-label="Secciones">
             <p class="footer_title">Secciones</p>
             <ul>
+                <li><a href="/destino/">Destino</a></li>
                 <li><a href="/empresas/">Empresas</a></li>
                 <li><a href="/preguntas-frecuentes/">Preguntas frecuentes</a></li>
                 <li><a href="/contacto/">Contacto</a></li>
@@ -71,15 +72,51 @@ const year = new Date().getFullYear();
 
 <style>
     footer {
-        background: var(--navy);
+        position: relative;
+        isolation: isolate;
+        /* el petróleo no es plano: se aclara hacia arriba a la izquierda */
+        background:
+            radial-gradient(
+                90% 120% at 15% 0%,
+                var(--navy-3) 0%,
+                var(--navy-2) 35%,
+                var(--navy) 100%
+            );
         color: var(--white-70);
-        margin-top: 5rem;
+        margin-top: var(--sec);
+    }
+
+    /* filo dorado que abre y cierra en los bordes */
+    footer::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 1px;
+        background: linear-gradient(
+            to right,
+            transparent,
+            var(--gold) 25%,
+            var(--gold) 75%,
+            transparent
+        );
+        opacity: 0.55;
+    }
+
+    footer::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: var(--grano);
+        opacity: 0.25;
+        mix-blend-mode: overlay;
+        pointer-events: none;
     }
 
     .footer_grid {
         display: grid;
         gap: 2.5rem;
-        padding: 3.5rem 0 2.5rem;
+        padding: 4rem 0 2.5rem;
     }
 
     .footer_logo_img {
@@ -110,14 +147,37 @@ const year = new Date().getFullYear();
         gap: 0.6rem;
     }
 
+    /* el enlace se corre y deja aparecer un guión dorado a su izquierda */
     footer ul a {
+        display: inline-block;
+        position: relative;
         font-size: 0.85rem;
         font-weight: 300;
-        transition: color 0.3s var(--ease);
+        transition:
+            color 0.45s var(--ease-out),
+            transform 0.45s var(--ease-out);
+    }
+
+    footer ul a::before {
+        content: '';
+        position: absolute;
+        left: -0.9rem;
+        top: 50%;
+        width: 0.5rem;
+        height: 1px;
+        background: var(--gold);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 0.45s var(--ease-glide);
     }
 
     footer ul a:hover {
         color: var(--gold-lt);
+        transform: translateX(0.9rem);
+    }
+
+    footer ul a:hover::before {
+        transform: scaleX(1);
     }
 
     .footer_bottom {

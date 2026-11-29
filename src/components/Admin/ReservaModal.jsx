@@ -50,6 +50,7 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
   const [guardando, setGuardando] = useState(false);
   const [pago, setPago] = useState({ fecha: iso(new Date()), monto: "", metodo: "", nota: "" });
   const [tarifaManual, setTarifaManual] = useState(editando);
+  const [subiendo, setSubiendo] = useState(false);
 
   const esBloqueo = r.tipo !== "reserva";
   const ETIQUETA_TIPO = {
@@ -206,6 +207,47 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
       setError(err.message);
     }
   };
+
+  const subirArchivo = async (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = ""; // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    setError("");
+    setSubiendo(true);
+    try {
+      const cuerpo = new FormData();
+      cuerpo.append("archivo", archivo);
+      cuerpo.append("categoria", "factura");
+      // sin Content-Type: lo pone el navegador con el boundary
+      const r = await fetch(`/api/admin/reservas/${inicial.id}/adjuntos`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: cuerpo,
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.detail || `Error ${r.status}`);
+      }
+      setDetalle(await api(`/reservas/${inicial.id}`));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubiendo(false);
+    }
+  };
+
+  const borrarArchivo = async (id, nombre) => {
+    if (!confirm(`¿Borrar "${nombre}"?`)) return;
+    try {
+      await api(`/adjuntos/${id}`, { method: "DELETE" });
+      setDetalle(await api(`/reservas/${inicial.id}`));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const pesoLegible = (b) =>
+    b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 
   const grupo = detalle?.grupo;
   const cantidadFinal = editando ? 1 : modo === "manual" ? seleccion.length : Number(r.cantidad) || 1;
@@ -546,6 +588,46 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
           </section>
         )}
 
+        {editando && detalle && (
+          <section className="adjuntos">
+            <h3>Facturas y comprobantes</h3>
+            {detalle.adjuntos?.length > 0 ? (
+              <ul>
+                {detalle.adjuntos.map((a) => (
+                  <li key={a.id}>
+                    <a href={`/api/admin/adjuntos/${a.id}`} target="_blank" rel="noopener">
+                      {a.nombre}
+                    </a>
+                    <span className="gris">
+                      {" "}· {pesoLegible(a.tamanio)} · {fecha(a.subido)} · {a.subido_por}
+                    </span>
+                    <button type="button" className="quitar"
+                            onClick={() => borrarArchivo(a.id, a.nombre)}
+                            title="Borrar archivo">✕</button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="gris chico">Todavía no hay archivos adjuntos.</p>
+            )}
+            <label className="subir">
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                     onChange={subirArchivo} disabled={subiendo} />
+              <span>{subiendo ? "Subiendo..." : "+ Adjuntar factura"}</span>
+            </label>
+            <p className="gris chico">PDF, JPG, PNG o WEBP. Hasta 10 MB por archivo.</p>
+          </section>
+        )}
+
+        {editando && (
+          <p className="gris chico firma">
+            Cargada por <b>{inicial.creado_por || "—"}</b> el {fecha(inicial.creado)}
+            {inicial.modificado && inicial.modificado !== inicial.creado && (
+              <> · última modificación el {fecha(inicial.modificado)}</>
+            )}
+          </p>
+        )}
+
         {error && <p className="error">{error}</p>}
 
         <footer>
@@ -560,6 +642,17 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
                 </button>
               )}
             </>
+          )}
+          {editando && !esBloqueo && (
+            <a
+              className="boton_enlace"
+              href={`/api/admin/voucher/${inicial.id}`}
+              target="_blank"
+              rel="noopener"
+              title="Se abre en una pestana nueva; desde ahi se guarda como PDF"
+            >
+              Voucher
+            </a>
           )}
           <span className="espacio" />
           <button type="button" onClick={alCerrar}>Cerrar</button>

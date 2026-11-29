@@ -48,13 +48,32 @@ function Login({ alEntrar }) {
   );
 }
 
+// Íconos de línea fina (trazo 1.3, sin relleno): el peso visual lo da la
+// tipografía, no el ícono. Reemplazan a los emojis, que rompían la paleta.
+const ICONOS = {
+  hoy: "M3.5 10.5 12 3.5l8.5 7M5.5 9.5v10h13v-10M9.75 19.5v-5.75h4.5v5.75",
+  plano: "M4 6.5h16v13H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8 14h2M14 14h2",
+  reservas: "M10.75 17a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM15.5 15.5 20 20",
+  empresas: "M4.5 20.5v-16h9v16M13.5 20.5h6v-11h-6M7.5 8h2.5M7.5 12h2.5M7.5 16h2.5M16 13h1M16 17h1",
+  usuarios:
+    "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 14.9c2.5.6 4 2.5 4 5.1",
+};
+
+function Icono({ nombre }) {
+  return (
+    <svg className="tab_icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d={ICONOS[nombre]} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 // [id, etiqueta, rol requerido (opcional)]
 const TABS = [
-  ["hoy", "🏠 Hoy"],
-  ["plano", "📅 Plano"],
-  ["reservas", "🔎 Reservas"],
-  ["empresas", "🏢 Empresas"],
-  ["usuarios", "👥 Usuarios", "admin"],
+  ["hoy", "Hoy"],
+  ["plano", "Plano"],
+  ["reservas", "Reservas"],
+  ["empresas", "Empresas"],
+  ["usuarios", "Usuarios", "admin"],
 ];
 
 export default function AdminPanel() {
@@ -109,7 +128,13 @@ export default function AdminPanel() {
         <img src="/img/logo.webp" alt="Punta Norte" className="barra_logo" />
         <nav>
           {TABS.filter(([, , rol]) => !rol || usuario.rol === rol).map(([id, nombre]) => (
-            <button key={id} className={tab === id ? "activo" : ""} onClick={() => setTab(id)}>
+            <button
+              key={id}
+              className={tab === id ? "activo" : ""}
+              onClick={() => setTab(id)}
+              aria-current={tab === id ? "page" : undefined}
+            >
+              <Icono nombre={id} />
               {nombre}
             </button>
           ))}

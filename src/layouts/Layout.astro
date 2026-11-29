@@ -62,11 +62,50 @@ const negocioLd = {
         <script type="application/ld+json" set:html={JSON.stringify(negocioLd)} />
         {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
         <ClientRouter />
+        <!-- marca JS antes del primer pintado para que el reveal no parpadee -->
+        <script is:inline>
+            document.documentElement.classList.add("js");
+        </script>
     </head>
     <body>
         <Header />
         <slot />
         <Footer />
         <WhatsAppFloat />
+
+        <script>
+            // Entrada en escena por IntersectionObserver: sin listeners de scroll,
+            // un solo disparo por elemento y encadenado por orden de aparición.
+            document.addEventListener("astro:page-load", () => {
+                const objetivos = document.querySelectorAll(".reveal:not(.visto)");
+                if (!objetivos.length) return;
+
+                if (!("IntersectionObserver" in window)) {
+                    objetivos.forEach((el) => el.classList.add("visto"));
+                    return;
+                }
+
+                const observador = new IntersectionObserver(
+                    (entradas, obs) => {
+                        // los que entran juntos se escalonan entre sí
+                        const visibles = entradas.filter((e) => e.isIntersecting);
+                        visibles.forEach((e, i) => {
+                            const propio = e.target.style.getPropertyValue("--d");
+                            if (!propio) {
+                                e.target.style.setProperty("--d", `${i * 90}ms`);
+                            }
+                            e.target.classList.add("visto");
+                            obs.unobserve(e.target);
+                        });
+                    },
+                    // umbral 0: alcanza con que asome un borde. Con un umbral
+                    // mayor, una tarjeta más alta que la ventana puede quedarse
+                    // sin disparar al scrollear rápido.
+                    { rootMargin: "0px 0px -10% 0px", threshold: 0 },
+                );
+
+                objetivos.forEach((el) => observador.observe(el));
+            });
+        </script>
     </body>
 </html>

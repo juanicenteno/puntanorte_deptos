@@ -46,10 +46,10 @@ const msg = encodeURIComponent(
 ---
 
 <Layout title={title} description={description} jsonLd={jsonLd}>
-    <section class={`detalle_hero ${c.imagen ? "" : "sin_foto"}`}>
+    <section class={`detalle_hero sup_oscura ${c.imagen ? "" : "sin_foto"}`}>
         {c.imagen && <img src={c.imagen} alt={`Complejo ${c.nombre} en ${c.ubicacion}`} width="1600" height="900" />}
         <div class="detalle_hero_text">
-            <span class="eyebrow">{c.ubicacion} · {c.localidad}</span>
+            <span class="eyebrow reveal">{c.ubicacion} · {c.localidad}</span>
             <h1>{c.nombre}</h1>
             <p>{unidades.length} departamentos · {fraseTarifa(c)}</p>
         </div>
@@ -57,7 +57,7 @@ const msg = encodeURIComponent(
 
     <section class="detalle container">
         <div class="detalle_info">
-            <h2 class="section_title">Sobre el complejo</h2>
+            <h2 class="section_title reveal">Sobre el complejo</h2>
             <p class="detalle_desc">{c.descripcion}</p>
             <div class="acciones">
                 <a class="btn btn_dark" href="/contacto/"><span>Consultar disponibilidad</span></a>
@@ -75,8 +75,8 @@ const msg = encodeURIComponent(
     </section>
 
     <section class="tarifas container">
-        <span class="eyebrow">Tarifas</span>
-        <h2 class="section_title">Precios por noche</h2>
+        <span class="eyebrow reveal">Tarifas</span>
+        <h2 class="section_title reveal">Precios por noche</h2>
         <div class="tabla_scroll">
             <table>
             <thead>
@@ -98,8 +98,8 @@ const msg = encodeURIComponent(
     </section>
 
     <section class="unidades container">
-        <span class="eyebrow">Unidades</span>
-        <h2 class="section_title">Los departamentos</h2>
+        <span class="eyebrow reveal">Unidades</span>
+        <h2 class="section_title reveal">Los departamentos</h2>
         <div class="tabla_scroll">
             <table>
             <thead>
@@ -129,8 +129,8 @@ const msg = encodeURIComponent(
     {
         c.galeria.length > 0 && (
             <section class="galeria container">
-                <span class="eyebrow">Galería</span>
-                <h2 class="section_title">Fotos</h2>
+                <span class="eyebrow reveal">Galería</span>
+                <h2 class="section_title reveal">Fotos</h2>
                 <div class="galeria_grid">
                     {c.galeria.map((img, i) => (
                         <img
@@ -147,8 +147,8 @@ const msg = encodeURIComponent(
     }
 
     <section class="mapa container">
-        <span class="eyebrow">Ubicación</span>
-        <h2 class="section_title">{c.ubicacion}, Río Negro</h2>
+        <span class="eyebrow reveal">Ubicación</span>
+        <h2 class="section_title reveal">{c.ubicacion}, Río Negro</h2>
         {
             c.direccion && (
                 <p class="direccion">
@@ -177,7 +177,6 @@ const msg = encodeURIComponent(
 <style>
     .detalle_hero {
         position: relative;
-        background: var(--navy);
     }
 
     .detalle_hero img {
@@ -227,7 +226,7 @@ const msg = encodeURIComponent(
     .detalle {
         display: grid;
         gap: 2.5rem;
-        padding: 4rem 0 1rem;
+        padding: var(--sec) 0 1rem;
     }
 
     .detalle_desc {
@@ -247,8 +246,10 @@ const msg = encodeURIComponent(
 
     .destacados {
         background: var(--white);
-        border: 1px solid var(--stone);
+        border: 1px solid var(--line);
         border-top: 2px solid var(--gold);
+        border-radius: var(--r-md);
+        box-shadow: var(--e2);
         padding: 2rem 1.75rem;
         align-self: start;
     }
@@ -265,7 +266,7 @@ const msg = encodeURIComponent(
         font-weight: 300;
         color: var(--navy-60);
         padding: 0.5rem 0;
-        border-bottom: 1px solid var(--stone);
+        border-bottom: 1px solid var(--line);
     }
 
     .destacados li:last-child {
@@ -276,7 +277,7 @@ const msg = encodeURIComponent(
     .unidades,
     .galeria,
     .mapa {
-        padding: 4rem 0 0;
+        padding: var(--sec) 0 0;
     }
 
     table {
@@ -284,14 +285,15 @@ const msg = encodeURIComponent(
         margin-top: 2rem;
         border-collapse: collapse;
         background: var(--white);
-        border: 1px solid var(--stone);
+        border: 1px solid var(--line);
+        box-shadow: var(--e1);
         font-size: 0.88rem;
     }
 
     th {
         text-align: left;
         padding: 0.8rem 1rem;
-        border-bottom: 2px solid var(--stone);
+        border-bottom: 2px solid var(--line-fuerte);
         font-size: 0.68rem;
         font-weight: 600;
         letter-spacing: 0.14em;
@@ -301,7 +303,7 @@ const msg = encodeURIComponent(
 
     td {
         padding: 0.8rem 1rem;
-        border-bottom: 1px solid var(--stone);
+        border-bottom: 1px solid var(--line);
         font-weight: 300;
         color: var(--navy-60);
     }
@@ -336,22 +338,38 @@ const msg = encodeURIComponent(
         max-width: 70ch;
     }
 
+    /* Masonry por columnas: las fotos conservan su proporción real.
+       Con una grilla de proporción fija las verticales se recortaban a
+       8/5 y se perdía medio ambiente en cada una. */
     .galeria_grid {
         margin-top: 2.5rem;
-        display: grid;
-        gap: 1rem;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        columns: 1;
+        column-gap: 1rem;
     }
 
     .galeria_grid img {
         width: 100%;
-        aspect-ratio: 8 / 5;
-        object-fit: cover;
+        height: auto;
+        margin-bottom: 1rem;
+        break-inside: avoid;
+        border-radius: var(--r-md);
+        box-shadow: var(--e2);
+        transition:
+            transform 0.7s var(--ease-out),
+            box-shadow 0.7s var(--ease-out);
+    }
+
+    .galeria_grid img:hover {
+        transform: translateY(-4px) scale(1.012);
+        box-shadow: var(--e4);
     }
 
     .mapa_frame {
         margin-top: 2.5rem;
-        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.1);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+        border: 1px solid var(--line);
+        box-shadow: var(--e3);
     }
 
     .mapa_frame iframe {
@@ -367,6 +385,12 @@ const msg = encodeURIComponent(
         filter: grayscale(0%);
     }
 
+    @media (min-width: 640px) {
+        .galeria_grid {
+            columns: 2;
+        }
+    }
+
     @media (min-width: 1024px) {
         .detalle {
             grid-template-columns: 1.6fr 1fr;
@@ -375,6 +399,10 @@ const msg = encodeURIComponent(
 
         .detalle_hero img {
             height: 30rem;
+        }
+
+        .galeria_grid {
+            columns: 3;
         }
     }
 

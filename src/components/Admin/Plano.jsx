@@ -1,35 +1,57 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, iso, ESTADOS, TIPOS_OCUPACION } from "./api.js";
+import Exportar from "./Exportar.jsx";
 
 const DIA_MS = 86400000;
-const DIAS_VISTA = 31;
+const DIAS_POR_DEFECTO = 31;
+const MAX_DIAS = 120;  // más que esto se vuelve ilegible y pesado
 const DIAS = ["D", "L", "M", "M", "J", "V", "S"];
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
+/** Rango por defecto: desde anteayer, un mes para adelante. */
+function rangoInicial() {
+  const d = new Date();
+  d.setDate(d.getDate() - 2);
+  d.setHours(12, 0, 0, 0);
+  const f = new Date(d.getTime() + (DIAS_POR_DEFECTO - 1) * DIA_MS);
+  return { desde: iso(d), hasta: iso(f) };
+}
+
 export default function Plano({ version, abrirReserva }) {
-  const [inicio, setInicio] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 2);
-    d.setHours(12, 0, 0, 0);
-    return d;
-  });
+  const [rango, setRango] = useState(rangoInicial);
   const [datos, setDatos] = useState(null);
 
-  const dias = useMemo(
-    () => Array.from({ length: DIAS_VISTA }, (_, i) => new Date(inicio.getTime() + i * DIA_MS)),
-    [inicio]
-  );
-  const desde = iso(dias[0]);
-  const hasta = iso(new Date(dias[DIAS_VISTA - 1].getTime() + DIA_MS));
+  // el rango es inclusivo en los dos extremos; si está al revés o es
+  // demasiado largo se acomoda solo en vez de romper
+  const dias = useMemo(() => {
+    const d1 = new Date(rango.desde + "T12:00:00");
+    const d2 = new Date(rango.hasta + "T12:00:00");
+    if (isNaN(d1) || isNaN(d2)) return [];
+    const total = Math.min(Math.max(Math.round((d2 - d1) / DIA_MS) + 1, 1), MAX_DIAS);
+    return Array.from({ length: total }, (_, i) => new Date(d1.getTime() + i * DIA_MS));
+  }, [rango]);
+
+  const desde = dias.length ? iso(dias[0]) : rango.desde;
+  const hasta = dias.length ? iso(new Date(dias[dias.length - 1].getTime() + DIA_MS)) : rango.hasta;
 
   useEffect(() => {
+    if (!dias.length) return;
     api(`/plano?desde=${desde}&hasta=${hasta}`).then(setDatos).catch(() => {});
   }, [desde, hasta, version]);
+
+  const mover = (n) => {
+    const d1 = new Date(rango.desde + "T12:00:00");
+    const d2 = new Date(rango.hasta + "T12:00:00");
+    setRango({
+      desde: iso(new Date(d1.getTime() + n * DIA_MS)),
+      hasta: iso(new Date(d2.getTime() + n * DIA_MS)),
+    });
+  };
 
   if (!datos) return <p className="cargando">Cargando plano...</p>;
 
   const hoy = iso(new Date());
-  const mover = (n) => setInicio(new Date(inicio.getTime() + n * DIA_MS));
+  const recortado = dias.length === MAX_DIAS;
 
   const indice = (fechaIso) =>
     Math.round((new Date(fechaIso + "T12:00:00") - dias[0]) / DIA_MS);
@@ -37,13 +59,28 @@ export default function Plano({ version, abrirReserva }) {
   return (
     <div className="plano">
       <div className="plano_nav">
+        <label className="rango">
+          Desde
+          <input
+            type="date"
+            value={rango.desde}
+            onChange={(e) => setRango({ ...rango, desde: e.target.value })}
+          />
+        </label>
+        <label className="rango">
+          Hasta
+          <input
+            type="date"
+            value={rango.hasta}
+            onChange={(e) => setRango({ ...rango, hasta: e.target.value })}
+          />
+        </label>
         <button onClick={() => mover(-14)}>« 2 sem</button>
         <button onClick={() => mover(-7)}>‹ 1 sem</button>
-        <button onClick={() => { const d = new Date(); d.setDate(d.getDate() - 2); d.setHours(12, 0, 0, 0); setInicio(d); }}>
-          Hoy
-        </button>
+        <button onClick={() => setRango(rangoInicial())}>Hoy</button>
         <button onClick={() => mover(7)}>1 sem ›</button>
         <button onClick={() => mover(14)}>2 sem »</button>
+        <Exportar desde={desde} hasta={hasta} />
         <div className="referencias">
           {Object.entries(ESTADOS).filter(([k]) => k !== "cancelada").map(([k, v]) => (
             <span key={k}><i style={{ background: v.color }} /> {v.nombre}</span>
@@ -54,8 +91,15 @@ export default function Plano({ version, abrirReserva }) {
         </div>
       </div>
 
+      {recortado && (
+        <p className="aviso">
+          El plano muestra como máximo {MAX_DIAS} días. Acortá el rango para ver
+          el resto.
+        </p>
+      )}
+
       <div className="plano_scroll">
-        <div className="plano_grilla" style={{ "--dias": DIAS_VISTA }}>
+        <div className="plano_grilla" style={{ "--dias": dias.length }}>
           {/* encabezado de fechas */}
           <div className="celda_nombre encabezado" />
           {dias.map((d, i) => (
@@ -118,7 +162,7 @@ function FilaDepto({ depto, dias, hoy, reservas, indice, abrirReserva }) {
           const ocup = TIPOS_OCUPACION[r.tipo];
           const color = ocup ? ocup.color : (ESTADOS[r.estado]?.color || "#666");
           const texto = ocup
-            ? `${ocup.icono} ${r.notas || ocup.nombre}`
+            ? (r.notas || ocup.nombre)
             : `R${r.id} · ${r.huesped}${r.empresa ? ` (${r.empresa})` : ""}`;
           return (
             <button

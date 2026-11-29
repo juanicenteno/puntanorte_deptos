@@ -1,0 +1,276 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { DESTINO } from "../data/destino.js";
+import { SITE } from "../data/site.js";
+import { COMPLEJOS_PUBLICOS } from "../data/complejos.js";
+
+const title = `Playas Doradas, Río Negro | ${SITE.name}`;
+const description =
+    "Playas Doradas: balneario familiar sobre el Golfo San Matías, en la costa " +
+    "de Río Negro. Mar calmo, paseo de madera y comercios a pocas cuadras. " +
+    "Cómo llegar y qué hay cerca.";
+
+const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TouristDestination",
+    name: "Playas Doradas",
+    description: DESTINO.intro,
+    url: new URL("/destino/", SITE.url).href,
+    address: {
+        "@type": "PostalAddress",
+        addressLocality: "Playas Doradas",
+        addressRegion: "Río Negro",
+        addressCountry: "AR",
+    },
+};
+
+const msg = encodeURIComponent("Hola, quiero consultar sobre Playas Doradas.");
+---
+
+<Layout title={title} description={description} jsonLd={jsonLd}>
+    <section class="destino_hero sup_oscura">
+        <img src="/img/hero.webp" alt="Playas Doradas, Río Negro" width="1920" height="1080" />
+        <div class="destino_hero_text">
+            <span class="eyebrow reveal">El destino</span>
+            <h1>{DESTINO.nombre}</h1>
+            <p>{DESTINO.localidad}</p>
+        </div>
+    </section>
+
+    <section class="container intro">
+        <p>{DESTINO.intro}</p>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow reveal">Cómo es</span>
+        <h2 class="section_title reveal">Qué vas a encontrar</h2>
+        <div class="grid">
+            {
+                DESTINO.caracteristicas.map((c) => (
+                    <article>
+                        <h3>{c.titulo}</h3>
+                        <p>{c.texto}</p>
+                    </article>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow reveal">Cómo llegar</span>
+        <h2 class="section_title reveal">Llegar a Playas Doradas</h2>
+        <div class="grid grid_3">
+            {
+                DESTINO.comoLlegar.map((c) => (
+                    <article>
+                        <h3>{c.titulo}</h3>
+                        <p>{c.texto}</p>
+                    </article>
+                ))
+            }
+        </div>
+        <div class="mapa_frame">
+            <iframe
+                src="https://www.google.com/maps?q=Playas%20Doradas%2C%20R%C3%ADo%20Negro%2C%20Argentina&hl=es&z=13&output=embed"
+                title="Mapa de Playas Doradas"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                allowfullscreen></iframe>
+        </div>
+    </section>
+
+    <section class="container bloque">
+        <span class="eyebrow reveal">La zona</span>
+        <h2 class="section_title reveal">Qué hay cerca</h2>
+        <p class="sub">{DESTINO.corredor.intro}</p>
+        <div class="grid grid_3">
+            {
+                DESTINO.corredor.lugares.map((l) => (
+                    <article class="lugar">
+                        <h3>{l.nombre}</h3>
+                        <p>{l.texto}</p>
+                    </article>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="cierre sup_oscura">
+        <div class="container">
+            <h2>Tu lugar en Playas Doradas</h2>
+            <p>
+                {COMPLEJOS_PUBLICOS.length} complejos a pocas cuadras del mar, para
+                vacaciones en familia, una escapada en pareja o una estadía de trabajo.
+            </p>
+            <div class="acciones">
+                <a class="btn btn_light" href="/#complejos"><span>Ver los complejos</span></a>
+                <a class="btn btn_light" href={`https://wa.me/${SITE.whatsapp}?text=${msg}`} target="_blank" rel="noopener">
+                    <span>Consultar por WhatsApp</span>
+                </a>
+            </div>
+        </div>
+    </section>
+</Layout>
+
+<style>
+    .destino_hero {
+        position: relative;
+    }
+
+    .destino_hero img {
+        width: 100%;
+        height: 24rem;
+        object-fit: cover;
+        opacity: 0.45;
+    }
+
+    .destino_hero_text {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 90%;
+        max-width: 1200px;
+        margin: 0 auto;
+        color: var(--white);
+    }
+
+    .destino_hero_text h1 {
+        font-family: var(--font-display);
+        font-size: clamp(2.2rem, 5vw, 3.4rem);
+        font-weight: 500;
+        line-height: 1.1;
+    }
+
+    .destino_hero_text p {
+        margin-top: 0.5rem;
+        font-size: 0.8rem;
+        font-weight: 300;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--white-70);
+    }
+
+    .intro {
+        padding: 3.5rem 0 0;
+    }
+
+    .intro p {
+        font-family: var(--font-display);
+        font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+        font-weight: 400;
+        line-height: 1.6;
+        color: var(--navy);
+        max-width: 60ch;
+    }
+
+    .bloque {
+        padding: 3.5rem 0 0;
+    }
+
+    .sub {
+        margin-top: 1.25rem;
+        font-size: 0.92rem;
+        font-weight: 300;
+        line-height: 1.85;
+        color: var(--navy-60);
+        max-width: 60ch;
+    }
+
+    .grid {
+        margin-top: 2.5rem;
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    article {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-top: 2px solid var(--gold);
+        border-radius: var(--r-md);
+        box-shadow: var(--e2);
+        padding: 1.75rem;
+    }
+
+    h3 {
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin-bottom: 0.6rem;
+    }
+
+    article p {
+        font-size: 0.85rem;
+        font-weight: 300;
+        line-height: 1.8;
+        color: var(--navy-60);
+    }
+
+    .lugar {
+        border-top-color: var(--navy);
+    }
+
+    .mapa_frame {
+        margin-top: 2rem;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .mapa_frame iframe {
+        width: 100%;
+        height: 22rem;
+        display: block;
+        border: 0;
+        filter: grayscale(30%) contrast(1.05);
+        transition: filter 0.4s var(--ease);
+    }
+
+    .mapa_frame:hover iframe {
+        filter: grayscale(0%);
+    }
+
+    .cierre {
+        margin-top: var(--sec);
+        padding: 4.5rem 0;
+        text-align: center;
+    }
+
+    .cierre h2 {
+        font-family: var(--font-display);
+        font-size: clamp(1.7rem, 4vw, 2.3rem);
+        font-weight: 400;
+        margin-bottom: 0.75rem;
+    }
+
+    .cierre p {
+        font-size: 0.92rem;
+        font-weight: 300;
+        line-height: 1.8;
+        color: var(--white-70);
+        max-width: 52ch;
+        margin: 0 auto 1.75rem;
+    }
+
+    .acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        justify-content: center;
+    }
+
+    @media (min-width: 768px) {
+        .grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .destino_hero img {
+            height: 30rem;
+        }
+    }
+</style>

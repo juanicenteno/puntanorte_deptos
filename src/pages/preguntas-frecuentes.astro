@@ -72,8 +72,8 @@ const msg = encodeURIComponent("Hola, tengo una consulta sobre los departamentos
 
 <Layout title={title} description={description} jsonLd={faqLd}>
     <section class="container faq">
-        <span class="eyebrow">Preguntas frecuentes</span>
-        <h1 class="section_title">Lo que más nos preguntan</h1>
+        <span class="eyebrow reveal">Preguntas frecuentes</span>
+        <h1 class="section_title reveal">Lo que más nos preguntan</h1>
 
         <div class="lista">
             {
@@ -103,16 +103,16 @@ const msg = encodeURIComponent("Hola, tengo una consulta sobre los departamentos
 
 <style>
     .faq {
-        padding: 4rem 0 0;
+        padding: var(--sec) 0 0;
     }
 
     .lista {
         margin-top: 2.5rem;
-        border-top: 1px solid var(--stone);
+        border-top: 1px solid var(--line);
     }
 
     details {
-        border-bottom: 1px solid var(--stone);
+        border-bottom: 1px solid var(--line);
         background: var(--white);
     }
 
@@ -166,8 +166,10 @@ const msg = encodeURIComponent("Hola, tengo una consulta sobre los departamentos
     .ayuda {
         margin-top: 3.5rem;
         background: var(--white);
-        border: 1px solid var(--stone);
+        border: 1px solid var(--line);
         border-top: 2px solid var(--gold);
+        border-radius: var(--r-md);
+        box-shadow: var(--e2);
         padding: 2.25rem;
         text-align: center;
     }

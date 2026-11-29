@@ -1,36 +1,51 @@
 ---
 import { COMPLEJOS_PUBLICOS, TOTAL_UNIDADES, paxMaximo } from "../data/complejos.js";
 const paxMax = Math.max(...COMPLEJOS_PUBLICOS.map(paxMaximo));
+
+const stats = [
+    { n: TOTAL_UNIDADES, t: "Departamentos" },
+    { n: COMPLEJOS_PUBLICOS.length, t: "Complejos" },
+    { n: paxMax, t: "Huéspedes por depto." },
+];
 ---
 
 <section class="hero">
+    <!-- la foto va en su propia capa para poder derivarla lentamente sin
+         mover el texto ni repintar el resto de la sección -->
+    <div class="hero_foto" aria-hidden="true"></div>
+    <div class="hero_velo" aria-hidden="true"></div>
+
     <div class="hero_content">
-        <span class="eyebrow">Playas Doradas · Río Negro</span>
-        <h1>Tu lugar en la costa patagónica</h1>
-        <p>
+        <span class="eyebrow reveal" style="--d:120ms">Playas Doradas · Río Negro</span>
+        <h1 class="reveal" style="--d:220ms">Tu lugar en la costa patagónica</h1>
+        <p class="reveal" style="--d:340ms">
             Descubrí Playas Doradas, Río Negro, con alternativas de alojamiento
             equipadas para estadías corporativas, vacaciones en familia y
             escapadas en pareja. Conocé nuestros complejos y encontrá la opción
             ideal para tu próxima estadía.
         </p>
-        <div class="hero_actions">
-            <a class="btn btn_light" href="/empresas/"><span>Estadías para empresas</span></a>
-            <a class="btn btn_light" href="#complejos"><span>Ver complejos</span></a>
+        <div class="hero_actions reveal" style="--d:460ms">
+            <a class="btn btn_light" href="/empresas/">
+                <span>Estadías para empresas</span>
+                <span class="btn_icono" aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn_light" href="#complejos">
+                <span>Ver complejos</span>
+                <span class="btn_icono" aria-hidden="true">↓</span>
+            </a>
         </div>
     </div>
 
-    <div class="hero_stats">
-        <div class="stat">
-            <strong>{TOTAL_UNIDADES}</strong>
-            <span>Departamentos</span>
-        </div>
-        <div class="stat">
-            <strong>{COMPLEJOS_PUBLICOS.length}</strong>
-            <span>Complejos</span>
-        </div>
-        <div class="stat">
-            <strong>{paxMax}</strong>
-            <span>Huéspedes por depto.</span>
+    <div class="hero_stats_wrap">
+        <div class="hero_stats reveal" style="--d:580ms">
+            {
+                stats.map((s) => (
+                    <div class="stat">
+                        <strong>{s.n}</strong>
+                        <span>{s.t}</span>
+                    </div>
+                ))
+            }
         </div>
     </div>
 </section>
@@ -38,30 +53,82 @@ const paxMax = Math.max(...COMPLEJOS_PUBLICOS.map(paxMaximo));
 <style>
     .hero {
         position: relative;
-        min-height: 82vh;
+        isolation: isolate;
+        overflow: hidden;
+        min-height: min(44rem, calc(100dvh - 7rem));
         display: flex;
         flex-direction: column;
         justify-content: flex-end;
-        background:
-            linear-gradient(to bottom, rgba(20, 36, 46, 0.55), rgba(20, 36, 46, 0.85)),
-            url('/img/hero.webp') center / cover no-repeat;
         color: var(--white);
+        background: var(--navy);
+    }
+
+    .hero_foto {
+        position: absolute;
+        inset: -2%;
+        z-index: -2;
+        background: url('/img/hero.webp') center / cover no-repeat;
+        /* deriva muy lenta: le da vida sin leerse como un carrusel */
+        animation: deriva 34s var(--ease) infinite alternate;
+        will-change: transform;
+    }
+
+    @keyframes deriva {
+        from {
+            transform: scale(1.04) translate3d(0, 0, 0);
+        }
+        to {
+            transform: scale(1.12) translate3d(-1.2%, -1.4%, 0);
+        }
+    }
+
+    /* velo en tres capas: degradado vertical para legibilidad, viñeta radial
+       para cerrar los bordes, y grano propio para que la foto no se vea
+       "digital limpia" */
+    .hero_velo {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+            linear-gradient(
+                to bottom,
+                rgba(20, 36, 46, 0.35) 0%,
+                rgba(20, 36, 46, 0.42) 45%,
+                rgba(20, 36, 46, 0.88) 100%
+            ),
+            radial-gradient(
+                115% 85% at 50% 35%,
+                transparent 30%,
+                rgba(10, 20, 27, 0.55) 100%
+            );
+    }
+
+    .hero_velo::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: var(--grano);
+        opacity: 0.3;
+        mix-blend-mode: overlay;
     }
 
     .hero_content {
         width: 90%;
         max-width: 1200px;
         margin: 0 auto;
-        padding: 7rem 0 3.5rem;
+        padding: 5rem 0 3rem;
     }
 
     .hero h1 {
         font-family: var(--font-display);
-        font-size: clamp(2.2rem, 6vw, 3.8rem);
+        font-size: clamp(2.4rem, 6.4vw, 4.2rem);
         font-weight: 500;
-        line-height: 1.12;
+        line-height: 1.08;
+        letter-spacing: -0.015em;
         max-width: 18ch;
-        margin-bottom: 1.25rem;
+        margin-bottom: 1.4rem;
+        text-wrap: balance;
+        text-shadow: 0 2px 30px rgba(10, 20, 27, 0.4);
     }
 
     .hero p {
@@ -69,52 +136,108 @@ const paxMax = Math.max(...COMPLEJOS_PUBLICOS.map(paxMaximo));
         font-size: 0.95rem;
         line-height: 1.85;
         color: var(--white-70);
-        max-width: 56ch;
-        margin-bottom: 2rem;
+        max-width: 54ch;
+        margin-bottom: 2.25rem;
     }
 
     .hero_actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: 0.9rem;
+    }
+
+    /* ─── zócalo de cifras: panel de vidrio apoyado en el pie del hero ── */
+    .hero_stats_wrap {
+        width: 90%;
+        max-width: 1200px;
+        margin: 0 auto 2.25rem;
     }
 
     .hero_stats {
-        border-top: 1px solid rgba(255, 255, 255, 0.18);
         display: grid;
         grid-template-columns: repeat(2, 1fr);
-        width: 90%;
-        max-width: 1200px;
-        margin: 2.5rem auto 0;
-        padding: 1.5rem 0 2.5rem;
-        gap: 1.5rem;
+        gap: 1px;
+        /* los separadores son el propio fondo visto entre celdas */
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+        box-shadow: var(--e-oscura);
     }
 
     .stat {
         display: flex;
         flex-direction: column;
-        gap: 0.2rem;
+        gap: 0.3rem;
+        padding: 1.4rem 1.5rem;
+        background: rgba(20, 36, 46, 0.45);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        transition: background-color 0.6s var(--ease-out);
+    }
+
+    .stat:hover {
+        background: rgba(20, 36, 46, 0.28);
     }
 
     .stat strong {
         font-family: var(--font-display);
-        font-size: 2.2rem;
+        font-size: 2.4rem;
         font-weight: 500;
         color: var(--gold-lt);
         line-height: 1;
+        letter-spacing: -0.01em;
     }
 
     .stat span {
-        font-size: 0.65rem;
+        font-size: 0.62rem;
         font-weight: 400;
         letter-spacing: 0.2em;
         text-transform: uppercase;
         color: var(--white-70);
     }
 
+    /* la tercera celda ocupa el ancho completo mientras hay dos columnas */
+    .stat:last-child {
+        grid-column: 1 / -1;
+    }
+
+    /* en movil el bloque de texto ocupa casi toda la foto: el velo sube */
+    @media (max-width: 767px) {
+        .hero_velo {
+            background:
+                linear-gradient(
+                    to bottom,
+                    rgba(20, 36, 46, 0.5) 0%,
+                    rgba(20, 36, 46, 0.62) 45%,
+                    rgba(20, 36, 46, 0.92) 100%
+                ),
+                radial-gradient(
+                    120% 90% at 50% 35%,
+                    transparent 25%,
+                    rgba(10, 20, 27, 0.6) 100%
+                );
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hero_foto {
+            animation: none;
+            transform: scale(1.04);
+        }
+    }
+
     @media (min-width: 768px) {
         .hero_stats {
             grid-template-columns: repeat(3, 1fr);
+        }
+
+        .stat:last-child {
+            grid-column: auto;
+        }
+
+        .hero_content {
+            padding: 7rem 0 3.5rem;
         }
     }
 </style>

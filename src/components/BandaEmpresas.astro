@@ -5,22 +5,33 @@ const msg = encodeURIComponent(
 );
 ---
 
-<section class="banda">
+<section class="banda cierre_sangre">
+    <div class="banda_foto" aria-hidden="true"></div>
+    <div class="banda_velo" aria-hidden="true"></div>
+
     <div class="banda_content">
-        <span class="eyebrow">Convenios corporativos</span>
-        <h2>El alojamiento que su empresa necesita</h2>
-        <p>
+        <span class="eyebrow reveal">Convenios corporativos</span>
+        <h2 class="reveal" style="--d:100ms">
+            El alojamiento que su empresa necesita
+        </h2>
+        <p class="reveal" style="--d:200ms">
             Una propuesta pensada para empresas, contratistas y equipos
             operativos que necesitan comodidad, practicidad y cercanía.
         </p>
-        <div class="banda_actions">
-            <a class="btn btn_light" href="/empresas/"><span>Ver propuesta corporativa</span></a>
+        <div class="banda_actions reveal" style="--d:300ms">
+            <a class="btn btn_light" href="/empresas/">
+                <span>Ver propuesta corporativa</span>
+                <span class="btn_icono" aria-hidden="true">↗</span>
+            </a>
             <a
                 class="btn btn_light"
                 href={`https://wa.me/${SITE.whatsapp}?text=${msg}`}
                 target="_blank"
-                rel="noopener"><span>Escribir por WhatsApp</span></a
+                rel="noopener"
             >
+                <span>Escribir por WhatsApp</span>
+                <span class="btn_icono" aria-hidden="true">↗</span>
+            </a>
         </div>
     </div>
 </section>
@@ -28,55 +39,119 @@ const msg = encodeURIComponent(
 <style>
     .banda {
         position: relative;
-        margin-top: 5rem;
-        min-height: 26rem;
+        isolation: isolate;
+        overflow: hidden;
+        margin-top: var(--sec);
+        min-height: 28rem;
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+
+    .banda_foto {
+        position: absolute;
+        inset: -2%;
+        z-index: -2;
+        background: url('/img/carmela-2.webp') center / cover no-repeat;
+        animation: deriva_banda 40s var(--ease) infinite alternate;
+        will-change: transform;
+    }
+
+    @keyframes deriva_banda {
+        from {
+            transform: scale(1.05) translate3d(0, 0, 0);
+        }
+        to {
+            transform: scale(1.13) translate3d(1.5%, -1%, 0);
+        }
+    }
+
+    .banda_velo {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
         background:
-            radial-gradient(ellipse at center, rgba(20, 36, 46, 0.5) 20%, rgba(20, 36, 46, 0.92) 100%),
-            url('/img/carmela-2.webp') center / cover no-repeat;
+            radial-gradient(
+                ellipse 75% 70% at 50% 50%,
+                rgba(20, 36, 46, 0.38) 10%,
+                rgba(13, 25, 33, 0.93) 100%
+            ),
+            linear-gradient(
+                to bottom,
+                rgba(20, 36, 46, 0.35),
+                rgba(20, 36, 46, 0.15) 40%,
+                rgba(20, 36, 46, 0.45)
+            );
+    }
+
+    .banda_velo::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: var(--grano);
+        opacity: 0.32;
+        mix-blend-mode: overlay;
     }
 
     .banda_content {
         text-align: center;
-        padding: 4rem 2rem;
-        width: min(92%, 640px);
+        padding: 4.5rem 2rem;
+        width: min(92%, 660px);
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 1.1rem;
     }
 
+    .banda_content :global(.eyebrow) {
+        color: var(--gold-lt);
+    }
+
     h2 {
         font-family: var(--font-display);
-        font-size: clamp(1.9rem, 4.5vw, 2.6rem);
+        font-size: clamp(2rem, 4.8vw, 2.9rem);
         font-weight: 400;
         color: var(--white);
-        line-height: 1.2;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+        text-shadow: 0 2px 30px rgba(10, 20, 27, 0.45);
     }
 
     h2::after {
         content: '';
         display: block;
-        width: 2rem;
+        width: 3rem;
         height: 1px;
-        background: var(--gold);
-        margin: 0.9rem auto 0;
+        background: linear-gradient(
+            to right,
+            transparent,
+            var(--gold),
+            transparent
+        );
+        margin: 1.1rem auto 0;
     }
 
     p {
-        font-size: 0.88rem;
+        font-size: 0.9rem;
         font-weight: 300;
         line-height: 1.85;
         color: var(--white-70);
+        max-width: 48ch;
     }
 
     .banda_actions {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 1rem;
-        margin-top: 0.75rem;
+        gap: 0.9rem;
+        margin-top: 0.9rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .banda_foto {
+            animation: none;
+            transform: scale(1.05);
+        }
     }
 </style>

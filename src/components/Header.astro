@@ -4,6 +4,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, "");
 const LINKS = [
     { href: "/", texto: "Inicio" },
     { href: "/#complejos", texto: "Alojamientos" },
+    { href: "/destino/", texto: "Destino" },
     { href: "/empresas/", texto: "Empresas" },
     { href: "/preguntas-frecuentes/", texto: "Preguntas" },
 ];
@@ -12,54 +13,80 @@ const activo = (href) => pathname === href.replace(/\/$/, "");
 ---
 
 <header id="header">
-    <div class="content_header container">
-        <a href="/" class="logo" aria-label="Punta Norte Deptos — Inicio">
-            <img
-                src="/img/logo.webp"
-                alt="Punta Norte Deptos"
-                width="800"
-                height="297"
-            />
-        </a>
+    <div class="isla_wrap container">
+        <div class="isla">
+            <a href="/" class="logo" aria-label="Punta Norte Deptos — Inicio">
+                <img
+                    class="logo_oscuro"
+                    src="/img/logo.webp"
+                    alt="Punta Norte Deptos"
+                    width="800"
+                    height="297"
+                />
+                <!-- versión clara para cuando la isla queda sobre el overlay -->
+                <img
+                    class="logo_claro"
+                    src="/img/logo-white.webp"
+                    alt=""
+                    aria-hidden="true"
+                    width="800"
+                    height="297"
+                />
+            </a>
 
-        <nav class="nav_desktop" aria-label="Navegación principal">
-            <ul>
-                {
-                    LINKS.map((l) => (
-                        <li>
-                            <a href={l.href} class={activo(l.href) ? "active" : ""}>
-                                {l.texto}
-                            </a>
-                        </li>
-                    ))
-                }
-                <li>
-                    <a href="/contacto/" class={`cta ${activo("/contacto") ? "active" : ""}`}>
-                        Consultar
-                    </a>
-                </li>
-            </ul>
-        </nav>
+            <nav class="nav_desktop" aria-label="Navegación principal">
+                <ul>
+                    {
+                        LINKS.map((l) => (
+                            <li>
+                                <a href={l.href} class={activo(l.href) ? "active" : ""}>
+                                    {l.texto}
+                                </a>
+                            </li>
+                        ))
+                    }
+                </ul>
+            </nav>
 
-        <button class="burger" aria-label="Abrir menú de navegación" aria-expanded="false">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"></path>
-            </svg>
-        </button>
+            <a href="/contacto/" class={`cta ${activo("/contacto") ? "active" : ""}`}>
+                <span>Consultar</span>
+                <span class="cta_icono" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8"></path>
+                    </svg>
+                </span>
+            </a>
+
+            <button
+                class="burger"
+                aria-label="Abrir menú de navegación"
+                aria-expanded="false"
+                aria-controls="menu_movil"
+            >
+                <span class="burger_linea"></span>
+                <span class="burger_linea"></span>
+            </button>
+        </div>
     </div>
 
-    <nav class="nav_mobile" aria-label="Navegación móvil">
+    <nav id="menu_movil" class="nav_mobile" aria-label="Navegación móvil" inert>
         <ul>
             {
-                LINKS.map((l) => (
-                    <li>
+                LINKS.map((l, i) => (
+                    <li style={`--d:${80 + i * 55}ms`}>
                         <a href={l.href} class={activo(l.href) ? "active" : ""}>
+                            <em aria-hidden="true">{String(i + 1).padStart(2, "0")}</em>
                             {l.texto}
                         </a>
                     </li>
                 ))
             }
-            <li><a href="/contacto/" class={activo("/contacto") ? "active" : ""}>Consultar</a></li>
+            <li style={`--d:${80 + LINKS.length * 55}ms`}>
+                <a href="/contacto/" class={activo("/contacto") ? "active" : ""}>
+                    <em aria-hidden="true">{String(LINKS.length + 1).padStart(2, "0")}</em>
+                    Consultar
+                </a>
+            </li>
         </ul>
     </nav>
 </header>
@@ -68,80 +95,325 @@ const activo = (href) => pathname === href.replace(/\/$/, "");
     document.addEventListener("astro:page-load", () => {
         const header = document.getElementById("header");
         const btn = header?.querySelector(".burger");
-        const nav = header?.querySelector(".nav_mobile");
+        const nav = document.getElementById("menu_movil");
+        if (!header || !btn || !nav) return;
 
-        btn?.addEventListener("click", () => {
-            const open = nav?.classList.toggle("active");
-            btn.setAttribute("aria-expanded", open ? "true" : "false");
+        const cerrar = () => {
+            nav.classList.remove("active");
+            header.classList.remove("abierto");
+            btn.setAttribute("aria-expanded", "false");
+            nav.setAttribute("inert", "");
+            document.body.style.overflow = "";
+        };
+
+        btn.addEventListener("click", () => {
+            const abierto = nav.classList.toggle("active");
+            header.classList.toggle("abierto", abierto);
+            btn.setAttribute("aria-expanded", abierto ? "true" : "false");
+            if (abierto) {
+                nav.removeAttribute("inert");
+                document.body.style.overflow = "hidden";
+            } else {
+                nav.setAttribute("inert", "");
+                document.body.style.overflow = "";
+            }
         });
+
+        nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", cerrar));
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && nav.classList.contains("active")) cerrar();
+        });
+
+        // la isla se compacta al despegarse del tope: un centinela de 1px
+        // evita escuchar el evento scroll
+        const centinela = document.createElement("div");
+        centinela.setAttribute("aria-hidden", "true");
+        centinela.style.cssText = "position:absolute;top:0;height:1px;width:1px";
+        document.body.prepend(centinela);
+
+        new IntersectionObserver(
+            ([e]) => header.classList.toggle("compacto", !e.isIntersecting),
+            { threshold: 0 },
+        ).observe(centinela);
     });
 </script>
 
 <style>
+    /* la isla vive dentro de un marco transparente: ocupa su lugar en el
+       flujo (las páginas internas no quedan tapadas) pero se despega del
+       borde superior y deja ver el contenido por los costados al scrollear */
     header {
-        width: 100%;
-        background: var(--cream);
-        border-bottom: 1px solid var(--stone);
-        position: relative;
-        z-index: 10;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        padding: 1.1rem 0;
+        transition: padding 0.6s var(--ease-glide);
     }
 
-    .content_header {
+    header.compacto {
+        padding: 0.5rem 0;
+    }
+
+    .isla_wrap {
+        position: relative;
+    }
+
+    .isla {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        height: 5.5rem;
+        gap: 1.5rem;
+        padding: 0.55rem 0.65rem 0.55rem 1.4rem;
+        border-radius: 999px;
+        /* vidrio: el blur solo se aplica acá, un elemento sticky y chico */
+        background: rgba(250, 248, 243, 0.78);
+        backdrop-filter: blur(16px) saturate(1.3);
+        -webkit-backdrop-filter: blur(16px) saturate(1.3);
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        box-shadow:
+            0 1px 2px rgba(20, 36, 46, 0.04),
+            0 10px 34px rgba(20, 36, 46, 0.07),
+            inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        transition:
+            box-shadow 0.6s var(--ease-glide),
+            background-color 0.6s var(--ease-glide),
+            transform 0.6s var(--ease-glide);
+    }
+
+    /* con el menú abierto la isla se vacía: el vidrio claro sobre el
+       overlay oscuro se veía como una pastilla gris sucia */
+    /* el id gana a header.compacto .isla, que viene después */
+    #header.abierto .isla {
+        background: transparent;
+        border-color: rgba(255, 255, 255, 0.18);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: none;
+    }
+
+    header.abierto .burger {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    header.abierto .burger_linea {
+        background: var(--white);
+    }
+
+    header.compacto .isla {
+        background: rgba(250, 248, 243, 0.9);
+        box-shadow:
+            0 2px 4px rgba(20, 36, 46, 0.05),
+            0 18px 48px rgba(20, 36, 46, 0.13),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
 
     .logo {
+        position: relative;
         display: flex;
         align-items: center;
+        flex: 0 0 auto;
     }
 
     .logo img {
         width: auto;
-        height: 3.4rem;
+        height: 2.75rem;
+        transition:
+            height 0.6s var(--ease-glide),
+            opacity 0.4s var(--ease-out);
+    }
+
+    /* la versión clara se apila encima y sólo aparece con el menú abierto */
+    .logo_claro {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    header.abierto .logo_oscuro {
+        opacity: 0;
+    }
+
+    header.abierto .logo_claro {
+        opacity: 1;
+    }
+
+    header.compacto .logo img {
+        height: 2.35rem;
     }
 
     .nav_desktop {
         display: none;
     }
 
-    .burger {
-        background: none;
-        color: var(--navy);
-        cursor: pointer;
-    }
-
-    .burger svg {
-        width: 2rem;
-    }
-
-    .nav_mobile {
-        overflow: hidden;
-        max-height: 0;
+    /* ─── CTA con ícono anidado ───────────────────────────────────── */
+    .cta {
+        display: none;
+        align-items: center;
+        gap: 0.7rem;
+        margin-left: auto;
+        padding: 0.4rem 0.4rem 0.4rem 1.3rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--white);
         background: var(--navy);
-        transition: max-height 0.35s var(--ease);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        transition:
+            background-color 0.5s var(--ease-out),
+            transform 0.35s var(--ease-resorte),
+            box-shadow 0.5s var(--ease-out);
+    }
+
+    .cta:hover {
+        background: var(--gold);
+        box-shadow:
+            0 8px 24px rgba(176, 141, 87, 0.35),
+            inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .cta:active {
+        transform: scale(0.975);
+    }
+
+    .cta.active {
+        background: var(--gold);
+    }
+
+    .cta_icono {
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.14);
+        transition:
+            transform 0.45s var(--ease-resorte),
+            background-color 0.45s var(--ease-out);
+    }
+
+    .cta_icono svg {
+        width: 0.85rem;
+        height: 0.85rem;
+    }
+
+    .cta:hover .cta_icono {
+        transform: translate(3px, -2px) scale(1.06);
+        background: rgba(255, 255, 255, 0.26);
+    }
+
+    /* ─── hamburguesa que se convierte en X ───────────────────────── */
+    .burger {
+        margin-left: auto;
+        width: 2.75rem;
+        height: 2.75rem;
+        flex: 0 0 auto;
+        position: relative;
+        border-radius: 50%;
+        background: rgba(20, 36, 46, 0.055);
+        cursor: pointer;
+        transition: background-color 0.45s var(--ease-out);
+    }
+
+    .burger:hover {
+        background: rgba(20, 36, 46, 0.1);
+    }
+
+    .burger_linea {
+        position: absolute;
+        left: 50%;
+        width: 1.1rem;
+        height: 1.5px;
+        border-radius: 2px;
+        background: var(--navy);
+        transition: transform 0.55s var(--ease-glide);
+    }
+
+    .burger_linea:nth-child(1) {
+        transform: translate(-50%, -4px);
+    }
+
+    .burger_linea:nth-child(2) {
+        transform: translate(-50%, 4px);
+    }
+
+    header.abierto .burger_linea:nth-child(1) {
+        transform: translate(-50%, 0) rotate(45deg);
+    }
+
+    header.abierto .burger_linea:nth-child(2) {
+        transform: translate(-50%, 0) rotate(-45deg);
+    }
+
+    /* ─── menú móvil: overlay a pantalla completa ─────────────────── */
+    .nav_mobile {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        display: grid;
+        place-items: center;
+        background: rgba(20, 36, 46, 0.94);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+            opacity 0.5s var(--ease-glide),
+            visibility 0.5s;
+        visibility: hidden;
     }
 
     .nav_mobile.active {
-        max-height: 22rem;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
     }
 
     .nav_mobile ul {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding: 1.25rem 5%;
+        gap: 0.4rem;
+        width: 80%;
+        max-width: 22rem;
+    }
+
+    /* cada ítem sube desde una caja invisible, escalonado por --d */
+    .nav_mobile li {
+        overflow: hidden;
     }
 
     .nav_mobile a {
-        display: block;
-        padding: 0.6rem 0;
-        color: var(--white-70);
-        font-size: 0.8rem;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+        display: flex;
+        align-items: baseline;
+        gap: 1rem;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-family: var(--font-display);
+        font-size: 1.75rem;
+        font-weight: 400;
+        color: var(--white);
+        transform: translateY(110%);
+        opacity: 0;
+        transition:
+            transform 0.75s var(--ease-out),
+            opacity 0.75s var(--ease-out),
+            color 0.35s var(--ease-out);
+    }
+
+    .nav_mobile.active a {
+        transform: translateY(0);
+        opacity: 1;
+        transition-delay: var(--d, 0s);
+    }
+
+    .nav_mobile a em {
+        font-family: var(--font-sans);
+        font-size: 0.6rem;
+        font-style: normal;
+        font-weight: 500;
+        letter-spacing: 0.2em;
+        color: var(--gold);
     }
 
     .nav_mobile a.active {
@@ -156,44 +428,57 @@ const activo = (href) => pathname === href.replace(/\/$/, "");
 
         .nav_desktop {
             display: block;
+            margin-left: auto;
+        }
+
+        .cta {
+            display: inline-flex;
+            margin-left: 0;
         }
 
         .nav_desktop ul {
             display: flex;
             align-items: center;
-            gap: 2.2rem;
+            gap: 2rem;
         }
 
         .nav_desktop a {
-            font-size: 0.75rem;
+            position: relative;
+            display: block;
+            font-size: 0.73rem;
             font-weight: 500;
             letter-spacing: 0.14em;
             text-transform: uppercase;
-            color: var(--navy);
-            transition: color 0.3s var(--ease);
-            padding-bottom: 0.3rem;
+            color: var(--navy-60);
+            padding: 0.35rem 0;
+            transition: color 0.4s var(--ease-out);
+        }
+
+        /* subrayado que crece desde la izquierda, no un borde que aparece */
+        .nav_desktop a::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 100%;
+            height: 1px;
+            background: var(--gold);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.5s var(--ease-glide);
         }
 
         .nav_desktop a:hover {
-            color: var(--gold);
+            color: var(--navy);
+        }
+
+        .nav_desktop a:hover::after,
+        .nav_desktop a.active::after {
+            transform: scaleX(1);
         }
 
         .nav_desktop a.active {
             color: var(--gold);
-            border-bottom: 1px solid var(--gold);
-        }
-
-        .nav_desktop a.cta {
-            border: 1px solid var(--gold);
-            color: var(--gold);
-            padding: 0.7rem 1.5rem;
-            transition: all 0.3s var(--ease);
-        }
-
-        .nav_desktop a.cta:hover,
-        .nav_desktop a.cta.active {
-            background: var(--gold);
-            color: var(--white);
         }
     }
 </style>

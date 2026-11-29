@@ -65,9 +65,9 @@ export const textoDeptos = (r) =>
 
 /** Tipos de ocupación que no son una venta (ocupan la unidad igual). */
 export const TIPOS_OCUPACION = {
-  bloqueo: { nombre: "Bloqueo", color: "#8a8a8a", icono: "⛔" },
-  interna: { nombre: "Ocupación interna", color: "#6b5a8a", icono: "🏠" },
-  mantenimiento: { nombre: "Mantenimiento", color: "#8a6f4d", icono: "🔧" },
+  bloqueo: { nombre: "Bloqueo", color: "#8a8a8a" },
+  interna: { nombre: "Ocupación interna", color: "#6b5a8a" },
+  mantenimiento: { nombre: "Mantenimiento", color: "#8a6f4d" },
 };
 
 export const ESTADOS = {
