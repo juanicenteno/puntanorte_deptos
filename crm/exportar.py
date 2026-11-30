@@ -488,11 +488,16 @@ def informe_html(d, res):
     for r in d["reservas"]:
         color = COLOR_TIPO.get(r["tipo"]) or COLOR_ESTADO.get(r["estado"], "8a8a8a")
         es_reserva = r["tipo"] == "reserva"
+        # fuera del f-string: Python 3.11 (el del VPS) no admite barras
+        # invertidas dentro de las llaves
+        empresa = ""
+        if r.get("empresa"):
+            empresa = f"<br><span style='color:#8a8378'>{_e(r['empresa'])}</span>"
         filas += (
             f"<tr class=\"{'cancel' if r['estado'] == 'cancelada' else ''}\">"
             f"<td>{r['id']}</td>"
             f"<td><b>{_e(titular(r))}</b>"
-            f"{'<br><span style=\"color:#8a8378\">' + _e(r['empresa']) + '</span>' if r.get('empresa') else ''}</td>"
+            f"{empresa}</td>"
             f"<td>{_e(r['complejo'])} · {_e(r['depto'])}</td>"
             f"<td>{_f(r['llegada'])}</td><td>{_f(r['salida'])}</td>"
             f"<td class='num'>{noches_de(r)}</td>"

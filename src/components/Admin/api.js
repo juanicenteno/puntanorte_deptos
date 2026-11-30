@@ -1,7 +1,10 @@
 const BASE = "/api/admin";
 
-const SIN_BACKEND =
-  "No hay conexión con el servidor del CRM. Abrí otra terminal y corré: npm run crm";
+// La indicación de la terminal solo sirve en desarrollo: en producción el
+// que lo lee no tiene consola, necesita saber que reintente o avise.
+const SIN_BACKEND = import.meta.env.DEV
+  ? "No hay conexión con el servidor del CRM. Abrí otra terminal y corré: npm run crm"
+  : "El CRM no está respondiendo. Probá de nuevo en un minuto; si sigue igual, avisá al administrador.";
 
 export async function api(ruta, opciones = {}) {
   let r;
