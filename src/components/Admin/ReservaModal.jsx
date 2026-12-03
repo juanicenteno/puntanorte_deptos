@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, fecha, iso, plata } from "./api.js";
 
+// "Monoambiente · 1 matrimonial + 1 individual · 3 pax": lo que hace falta
+// para elegir la unidad correcta sin ir a mirar la planilla
+const detalleUnidad = (d) =>
+  [d.tipologia, d.camas, d.capacidad ? `${d.capacidad} pax` : ""].filter(Boolean).join(" · ");
+
 const VACIA = {
   tipo: "reserva",
   complejo_id: "",
+  tipologia: "",
   cantidad: 1,
   depto_ids: [],
   depto_id: 0,
@@ -41,6 +47,9 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
     ...inicial,
     complejo_id: inicial?.complejo_id || deptoInicial?.complejo_id || "",
     venc_sena: inicial?.venc_sena || "",
+    // filtro de tipo del alta: arranca sin filtro (una reserva existente
+    // trae la tipología de su unidad, que acá no corresponde)
+    tipologia: "",
   });
   const [modo, setModo] = useState(deptoInicial && !editando ? "manual" : "auto");
   const [seleccion, setSeleccion] = useState(deptoInicial && !editando ? [deptoInicial.id] : []);
@@ -78,6 +87,29 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
 
   const complejoElegido = dispo?.find((c) => String(c.id) === String(r.complejo_id));
 
+  // tipologías del complejo elegido, con cuántas quedan libres de cada una
+  const tipologias = useMemo(() => {
+    const libres = complejoElegido?.deptos_libres || [];
+    const vistas = [];
+    for (const d of deptos) {
+      if (String(d.complejo_id) !== String(r.complejo_id) || !d.vendible || !d.tipologia) continue;
+      if (!vistas.includes(d.tipologia)) vistas.push(d.tipologia);
+    }
+    return vistas.map((t) => ({
+      nombre: t,
+      libres: libres.filter((d) => d.tipologia === t).length,
+    }));
+  }, [deptos, r.complejo_id, complejoElegido]);
+
+  // libres que respetan el filtro de tipo (sin filtro: todas)
+  const libresDelTipo = useMemo(
+    () =>
+      (complejoElegido?.deptos_libres || []).filter(
+        (d) => !r.tipologia || d.tipologia === r.tipologia
+      ),
+    [complejoElegido, r.tipologia]
+  );
+
   const noches = useMemo(() => {
     if (!fechasOk) return 0;
     return Math.round(
@@ -91,8 +123,8 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
     const libres = complejoElegido?.deptos_libres || [];
     if (editando) return libres.filter((d) => d.id === Number(r.depto_id));
     if (modo === "manual") return libres.filter((d) => seleccion.includes(d.id));
-    return libres.slice(0, Number(r.cantidad) || 1);
-  }, [complejoElegido, modo, seleccion, r.cantidad, r.depto_id, editando]);
+    return libresDelTipo.slice(0, Number(r.cantidad) || 1);
+  }, [complejoElegido, libresDelTipo, modo, seleccion, r.cantidad, r.depto_id, editando]);
 
   const tarifaPorNoche = unidadesElegidas.reduce((s, d) => s + (d.tarifa_neta || 0), 0);
   const tarifaCalculada = Math.round(tarifaPorNoche * noches * 1.21);
@@ -169,6 +201,7 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
             ...base,
             complejo_id: r.complejo_id ? Number(r.complejo_id) : null,
             cantidad: Number(r.cantidad) || 1,
+            tipologia: modo === "auto" ? r.tipologia : "",
             depto_ids: modo === "manual" ? seleccion : [],
             // que el backend le ponga a cada unidad su propia tarifa
             tarifa_automatica: !tarifaManual,
@@ -290,7 +323,7 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
         <div className="fila">
           <label>
             Complejo *
-            <select value={r.complejo_id} onChange={(e) => { setR({ ...r, complejo_id: e.target.value }); setSeleccion([]); }} required>
+            <select value={r.complejo_id} onChange={(e) => { setR({ ...r, complejo_id: e.target.value, tipologia: "" }); setSeleccion([]); }} required>
               <option value="">Elegir...</option>
               {complejos.map((c) => {
                 const d = dispo?.find((x) => x.id === c.id);
@@ -303,10 +336,24 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
               })}
             </select>
           </label>
+          {!editando && r.complejo_id && tipologias.length > 1 && (
+            <label>
+              Tipo
+              <select value={r.tipologia} onChange={campo("tipologia")}>
+                <option value="">Cualquiera</option>
+                {tipologias.map((t) => (
+                  <option key={t.nombre} value={t.nombre}>
+                    {t.nombre}
+                    {complejoElegido ? ` (${t.libres} libres)` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {!editando && modo === "auto" && (
             <label className="corto">
               Cantidad de deptos
-              <input type="number" min="1" max={complejoElegido?.libres || 22} value={r.cantidad}
+              <input type="number" min="1" max={libresDelTipo.length || 22} value={r.cantidad}
                      onChange={campo("cantidad")} />
             </label>
           )}
@@ -315,10 +362,20 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
         {!fechasOk && <p className="aviso">Elegí las fechas para ver la disponibilidad.</p>}
 
         {fechasOk && complejoElegido && (
-          <div className={`dispo ${complejoElegido.libres === 0 ? "sin" : ""}`}>
-            <b>{complejoElegido.libres}</b> de {complejoElegido.total} departamentos libres en{" "}
-            {complejoElegido.nombre} del {fecha(r.llegada)} al {fecha(r.salida)}
-            {!editando && cantidadFinal > complejoElegido.libres && (
+          <div className={`dispo ${libresDelTipo.length === 0 ? "sin" : ""}`}>
+            {r.tipologia ? (
+              <>
+                <b>{libresDelTipo.length}</b> {r.tipologia.toLowerCase()} libres en{" "}
+                {complejoElegido.nombre} del {fecha(r.llegada)} al {fecha(r.salida)}
+                <span className="gris"> ({complejoElegido.libres} de {complejoElegido.total} en total)</span>
+              </>
+            ) : (
+              <>
+                <b>{complejoElegido.libres}</b> de {complejoElegido.total} departamentos libres en{" "}
+                {complejoElegido.nombre} del {fecha(r.llegada)} al {fecha(r.salida)}
+              </>
+            )}
+            {!editando && modo === "auto" && cantidadFinal > libresDelTipo.length && (
               <span className="rojo"> — pediste {cantidadFinal}, no alcanza.</span>
             )}
           </div>
@@ -339,14 +396,17 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
             </div>
             {modo === "manual" && (
               <div className="deptos_libres">
-                {complejoElegido.deptos_libres.length === 0 && (
+                {libresDelTipo.length === 0 && (
                   <span className="gris">No hay departamentos libres en esas fechas.</span>
                 )}
-                {complejoElegido.deptos_libres.map((d) => (
+                {libresDelTipo.map((d) => (
                   <label key={d.id} className={`pastilla ${seleccion.includes(d.id) ? "elegida" : ""}`}>
                     <input type="checkbox" checked={seleccion.includes(d.id)}
                            onChange={() => alternarDepto(d.id)} />
-                    {d.nombre}
+                    <span className="pastilla_texto">
+                      <b>{d.nombre}</b>
+                      <small>{detalleUnidad(d)}</small>
+                    </span>
                   </label>
                 ))}
               </div>
@@ -364,7 +424,7 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
               {libresParaEditar
                 .filter((d) => d.id !== inicial.depto_id)
                 .map((d) => (
-                  <option key={d.id} value={d.id}>{d.nombre} (libre)</option>
+                  <option key={d.id} value={d.id}>{d.nombre} — {detalleUnidad(d)} (libre)</option>
                 ))}
             </select>
           </label>

@@ -1194,6 +1194,27 @@ tr.tachada {
     width: auto;
 }
 
+/* con la tipología y las camas la pastilla pasa a dos líneas */
+.pastilla:has(.pastilla_texto) {
+    border-radius: var(--r-md);
+    padding: 0.45rem 0.85rem;
+}
+
+.pastilla_texto {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.pastilla_texto b {
+    font-weight: 600;
+}
+
+.pastilla_texto small {
+    font-size: 0.7rem;
+    opacity: 0.72;
+}
+
 .pastilla.elegida {
     background: linear-gradient(to bottom, var(--navy-2), var(--navy));
     color: #fff !important;

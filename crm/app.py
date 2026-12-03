@@ -142,9 +142,10 @@ def validar_fechas(llegada, salida):
         raise HTTPException(400, "La salida debe ser posterior a la llegada")
 
 
-def deptos_libres(con, complejo_id, llegada, salida, excluir_id=None, pax=0):
-    """Departamentos de un complejo sin ninguna reserva/bloqueo que pise el rango."""
-    return [
+def deptos_libres(con, complejo_id, llegada, salida, excluir_id=None, pax=0, tipologia=""):
+    """Departamentos de un complejo sin ninguna reserva/bloqueo que pise el rango.
+    Con `tipologia`, solo los de ese tipo (ej. "2 dormitorios")."""
+    libres = [
         dict(f)
         for f in con.execute(
             """SELECT d.id, d.nombre, d.tipologia, d.camas, d.capacidad,
@@ -159,6 +160,9 @@ def deptos_libres(con, complejo_id, llegada, salida, excluir_id=None, pax=0):
             (complejo_id, pax, excluir_id or 0, salida, llegada),
         )
     ]
+    if tipologia:
+        libres = [d for d in libres if d["tipologia"] == tipologia]
+    return libres
 
 
 def chequear_solapamiento(con, depto_id, llegada, salida, excluir_id=None):
@@ -468,6 +472,8 @@ class ReservaNueva(ReservaDatos):
     complejo_id: int | None = None
     cantidad: int = Field(default=1, ge=1, le=22)
     depto_ids: list[int] = []
+    # asignación automática: solo unidades de este tipo ("" = cualquiera)
+    tipologia: str = ""
     # true = cada unidad cobra su propia tarifa (noches x tarifa + IVA).
     # false = se reparte en partes iguales el total que escribió el operador.
     tarifa_automatica: bool = False
@@ -493,6 +499,16 @@ def crear_reserva(datos: ReservaNueva, u=Depends(usuario_actual)):
         raise HTTPException(400, "Falta el nombre del huésped o referencia")
 
     con = db.conectar()
+    try:
+        return _crear_reserva(con, datos, u)
+    finally:
+        con.close()
+
+
+def _crear_reserva(con, datos, u):
+    # se toma la escritura antes de mirar la disponibilidad: si dos personas
+    # cargan a la vez la misma unidad, la segunda espera y ve el choque
+    con.execute("BEGIN IMMEDIATE")
 
     # 1) qué unidades se usan: las elegidas a mano, o las primeras libres del complejo
     elegidos = datos.depto_ids or ([datos.depto_id] if datos.depto_id else [])
@@ -500,15 +516,17 @@ def crear_reserva(datos: ReservaNueva, u=Depends(usuario_actual)):
         for did in elegidos:
             chequear_solapamiento(con, did, datos.llegada, datos.salida)
     elif datos.complejo_id:
-        libres = deptos_libres(con, datos.complejo_id, datos.llegada, datos.salida)
+        libres = deptos_libres(con, datos.complejo_id, datos.llegada, datos.salida,
+                               tipologia=datos.tipologia)
         if len(libres) < datos.cantidad:
             nombre = con.execute(
                 "SELECT nombre FROM complejos WHERE id = ?", (datos.complejo_id,)
             ).fetchone()
             con.close()
+            del_tipo = f" de tipo {datos.tipologia}" if datos.tipologia else ""
             raise HTTPException(
                 409,
-                f"No alcanza la disponibilidad: pediste {datos.cantidad} "
+                f"No alcanza la disponibilidad: pediste {datos.cantidad}{del_tipo} "
                 f"y en {nombre['nombre'] if nombre else 'el complejo'} quedan {len(libres)} "
                 f"libres entre el {datos.llegada} y el {datos.salida}.",
             )
@@ -559,6 +577,14 @@ def crear_reserva(datos: ReservaNueva, u=Depends(usuario_actual)):
 def editar_reserva(rid: int, datos: ReservaDatos, u=Depends(usuario_actual)):
     validar_reserva(datos)
     con = db.conectar()
+    try:
+        return _editar_reserva(con, rid, datos, u)
+    finally:
+        con.close()
+
+
+def _editar_reserva(con, rid, datos, u):
+    con.execute("BEGIN IMMEDIATE")  # mismo motivo que en el alta
     previa = con.execute(
         "SELECT llegada, salida FROM reservas WHERE id = ?", (rid,)
     ).fetchone()
