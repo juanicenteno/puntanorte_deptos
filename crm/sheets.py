@@ -235,6 +235,8 @@ def _mapa_filas(ws, complejos):
         if not texto:
             continue
         primera = texto.split("\n")[0].strip()
+        if primera.upper() == RESUMEN:
+            break  # lo que sigue son los totales del día, no unidades
         if primera.upper() in complejos:
             complejo = primera.upper()
             continue
@@ -268,6 +270,51 @@ CREAM = "F5F2EC"
 INTERNO = "D9D2C5"
 
 
+def etiqueta_unidad(unidad, tipologia="", camas="", capacidad=0, vendible=1):
+    """Texto de la columna A: nombre, tipología con capacidad y camas.
+
+        Mono 01
+        Monoambiente · 3 pax
+        🛏 3 individuales
+
+    La primera línea tiene que ser solo el nombre: es lo que lee
+    _mapa_filas para ubicar cada reserva en su fila."""
+    lineas = [unidad + ("" if vendible else "  (USO INTERNO)")]
+    detalle = " · ".join(x for x in [tipologia, f"{capacidad} pax" if capacidad else ""] if x)
+    if detalle:
+        lineas.append(detalle)
+    if camas:
+        lineas.append(f"🛏 {camas}")
+    return "\n".join(lineas)
+
+
+# ─── resumen del día (al pie de cada mes) ───────────────────────────
+# Mismo criterio que la planilla operativa que usaban antes:
+#   A  monoambientes
+#   B  2 dormitorios de El Descanso y 1 dormitorio de Carmela (mismo rango)
+#   C  2 dormitorios de Carmela (premium)
+RESUMEN = "RESUMEN DEL DÍA"
+FILAS_RESUMEN = [
+    ("ocupadas", "Ocupadas"),
+    ("refaccion", "En refacción / mantenimiento"),
+    ("libres", "Libres (total)"),
+    ("A", "A · Monoambientes libres"),
+    ("B", "B · 2 dorm. Descanso / 1 dorm. Carmela libres"),
+    ("C", "C · 2 dorm. Carmela (premium) libres"),
+]
+
+
+def grupo_unidad(complejo, tipologia):
+    t = (tipologia or "").lower()
+    if t.startswith("monoambiente"):
+        return "A"
+    if complejo.upper() == "CARMELA" and t.startswith("2 dorm"):
+        return "C"
+    if t.startswith(("1 dorm", "2 dorm")):
+        return "B"
+    return None
+
+
 def _inventario():
     """Unidades de los complejos publicados, en el orden de la planilla."""
     import db
@@ -275,7 +322,7 @@ def _inventario():
     con = db.conectar()
     filas = con.execute(
         """SELECT c.nombre AS complejo, d.nombre AS unidad, d.tipologia,
-                  d.capacidad, d.vendible
+                  d.camas, d.capacidad, d.vendible
            FROM departamentos d JOIN complejos c ON c.id = d.complejo_id
            WHERE c.publicado = 1 AND d.activo = 1
            ORDER BY c.id, d.id"""
@@ -318,11 +365,8 @@ def crear_hoja_mes(libro, anio, mes):
             valores.append([complejo_actual.upper()] + [""] * dias)
             filas_complejo.append(n)
             n += 1
-        etiqueta = u["unidad"] + ("" if u["vendible"] else "  (USO INTERNO)")
-        if u["capacidad"]:
-            etiqueta += f"\n{u['tipologia']} · {u['capacidad']} pax"
-        elif u["tipologia"]:
-            etiqueta += f"\n{u['tipologia']}"
+        etiqueta = etiqueta_unidad(u["unidad"], u["tipologia"], u["camas"],
+                                   u["capacidad"], u["vendible"])
         valores.append([etiqueta] + [""] * dias)
         if not u["vendible"]:
             filas_internas.append(n)
@@ -330,7 +374,7 @@ def crear_hoja_mes(libro, anio, mes):
     ultima = n - 1
 
     ws = libro.add_worksheet(
-        title=nombre, rows=ultima + 5, cols=dias + 2,
+        title=nombre, rows=ultima + len(FILAS_RESUMEN) + 4, cols=dias + 2,
         index=_indice_del_mes(libro, anio, mes),
     )
     ws.update(values=valores, range_name=f"A1:{_col(dias + 1)}{ultima}")
@@ -406,6 +450,8 @@ def pintar_mes(libro, anio, mes, crear=True):
     # 1) matriz de textos, toda en blanco y después se completa
     alto = ultima - PRIMERA_FILA + 1
     matriz = [["" for _ in range(dias)] for _ in range(alto)]
+    # qué hay cada noche en cada fila: "ocupada" o "refaccion" (para el resumen)
+    noche = [[None] * dias for _ in range(alto)]
     formatos = []
 
     for r in reservas:
@@ -425,6 +471,8 @@ def pintar_mes(libro, anio, mes, crear=True):
             texto = f"{texto} ({r['empresa']})"
         for d in range(d1.day, d2.day + 1):
             matriz[fila_n - PRIMERA_FILA][d - 1] = texto
+            noche[fila_n - PRIMERA_FILA][d - 1] = (
+                "refaccion" if r["tipo"] == "mantenimiento" else "ocupada")
         formatos.append({
             "range": f"{_col(d1.day + 1)}{fila_n}:{_col(d2.day + 1)}{fila_n}",
             "format": {
@@ -446,25 +494,103 @@ def pintar_mes(libro, anio, mes, crear=True):
             },
         })
 
-    rango = f"B{PRIMERA_FILA}:{_col(dias + 1)}{ultima}"
-    ws.update(values=matriz, range_name=rango)
-    ws.batch_format(reset + formatos)
+    # 3) columna A: tipología, capacidad y camas al día con el CRM
+    inventario = {(u["complejo"].upper(), u["unidad"]): u for u in _inventario()}
+    col_a = ws.col_values(1)[PRIMERA_FILA - 1:ultima]
+    col_a += [""] * (alto - len(col_a))
+    for (complejo, unidad), fila_n in mapa.items():
+        u = inventario.get((complejo, unidad))
+        if u:
+            col_a[fila_n - PRIMERA_FILA] = etiqueta_unidad(
+                u["unidad"], u["tipologia"], u["camas"], u["capacidad"], u["vendible"])
+
+    # 4) resumen del día al pie
+    cuentas = {k: [0] * dias for k, _ in FILAS_RESUMEN}
+    for (complejo, unidad), fila_n in mapa.items():
+        u = inventario.get((complejo, unidad), {})
+        grupo = grupo_unidad(complejo, u.get("tipologia")) if u.get("vendible", 1) else None
+        for d in range(dias):
+            estado = noche[fila_n - PRIMERA_FILA][d]
+            if estado == "ocupada":
+                cuentas["ocupadas"][d] += 1
+            elif estado == "refaccion":
+                cuentas["refaccion"][d] += 1
+            else:
+                cuentas["libres"][d] += 1
+                if grupo:
+                    cuentas[grupo][d] += 1
+    inicio = ultima + 2  # una fila en blanco de separación
+    fin = inicio + len(FILAS_RESUMEN)
+    if ws.row_count < fin:
+        ws.add_rows(fin - ws.row_count)
+    resumen = [[""] * (dias + 1), [RESUMEN] + [""] * dias]
+    resumen += [[etiqueta] + cuentas[k] for k, etiqueta in FILAS_RESUMEN]
+
+    letra = _col(dias + 1)
+    ws.batch_update([
+        {"range": f"A{PRIMERA_FILA}:{letra}{ultima}",
+         "values": [[col_a[i]] + matriz[i] for i in range(alto)]},
+        {"range": f"A{ultima + 1}:{letra}{fin}", "values": resumen},
+    ])
+
+    resumen_fmt = [
+        {"range": f"A{inicio}:{letra}{inicio}",
+         "format": {"backgroundColor": _rgb(NAVY),
+                    "textFormat": {"bold": True, "fontSize": 9,
+                                   "foregroundColor": _rgb(GOLD_LT)}}},
+        {"range": f"A{inicio + 1}:A{fin}",
+         "format": {"backgroundColor": _rgb(CREAM), "wrapStrategy": "WRAP",
+                    "textFormat": {"bold": True, "fontSize": 9,
+                                   "foregroundColor": _rgb(NAVY)}}},
+        {"range": f"B{inicio + 1}:{letra}{fin}",
+         "format": {"backgroundColor": _rgb(BLANCO), "horizontalAlignment": "CENTER",
+                    "textFormat": {"bold": False, "fontSize": 9,
+                                   "foregroundColor": _rgb(NAVY)}}},
+        # las de disponibilidad, en negrita: son las que se miran para cotizar
+        {"range": f"B{inicio + 3}:{letra}{fin}",
+         "format": {"textFormat": {"bold": True, "fontSize": 9,
+                                   "foregroundColor": _rgb(NAVY)}}},
+    ]
+    ws.batch_format(reset + formatos + resumen_fmt)
+
+    # 5) alto de fila para que entren las tres líneas de la etiqueta
+    pedidos = [{
+        "updateDimensionProperties": {
+            "range": {"sheetId": ws.id, "dimension": "COLUMNS",
+                      "startIndex": 0, "endIndex": 1},
+            "properties": {"pixelSize": 230}, "fields": "pixelSize"}}]
+    for fila_n in mapa.values():
+        pedidos.append({
+            "updateDimensionProperties": {
+                "range": {"sheetId": ws.id, "dimension": "ROWS",
+                          "startIndex": fila_n - 1, "endIndex": fila_n},
+                "properties": {"pixelSize": 50}, "fields": "pixelSize"}})
+    libro.batch_update({"requests": pedidos})
     return True
+
+
+def _meses_entre(d1, d2):
+    """{(año, mes)} de todos los meses entre dos fechas, ambas incluidas."""
+    meses, anio, mes = set(), d1.year, d1.month
+    while (anio, mes) <= (d2.year, d2.month):
+        meses.add((anio, mes))
+        anio, mes = (anio + 1, 1) if mes == 12 else (anio, mes + 1)
+    return meses
 
 
 def pintar_meses(fechas):
     """Repinta los meses tocados por las fechas dadas (lista de ISO)."""
-    meses = set()
+    dias = []
     for f in fechas:
         if not f:
             continue
         try:
-            d = dt.date.fromisoformat(str(f)[:10])
+            dias.append(dt.date.fromisoformat(str(f)[:10]))
         except ValueError:
             continue
-        meses.add((d.year, d.month))
-    if not meses:
+    if not dias:
         return
+    meses = _meses_entre(min(dias), max(dias))
     libro = _libro()
     for anio, mes in sorted(meses):
         pintar_mes(libro, anio, mes)
@@ -602,9 +728,17 @@ def main():
                     d2 = dt.date.fromisoformat(r["salida"]) - dt.timedelta(days=1)
                 except Exception:
                     continue
-                for anio, mes in {(d1.year, d1.month), (d2.year, d2.month)}:
-                    meses.add((anio, mes))
-            pintados = sum(1 for a, m in sorted(meses) if pintar_mes(libro, a, m))
+                meses |= _meses_entre(d1, d2)
+            # cada mes son 3-4 escrituras y Google corta en ~60 por minuto:
+            # con la pausa una planilla de un año entero entra sin errores
+            import time
+            pintados = 0
+            for i, (a, m) in enumerate(sorted(meses)):
+                if i:
+                    time.sleep(6)
+                if pintar_mes(libro, a, m):
+                    pintados += 1
+                    print(f"  {MESES[m - 1]} {a} listo")
             print(f"Grilla: {pintados} meses repintados.")
         except Exception as e:
             _explicar_error(e)

@@ -21,6 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 import db
+from sheets import etiqueta_unidad
 
 SALIDA = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -96,7 +97,7 @@ def hoja_mes(wb, anio, mes, filas):
 
         ws.column_dimensions[get_column_letter(col)].width = 13
 
-    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["A"].width = 34
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 14
 
@@ -114,17 +115,13 @@ def hoja_mes(wb, anio, mes, filas):
             ws.row_dimensions[fila].height = 17
             fila += 1
 
-        etiqueta = unidad if vendible else f"{unidad}  (USO INTERNO)"
-        if pax:
-            etiqueta += f"\n{tipologia} · {pax} pax"
-        elif tipologia:
-            etiqueta += f"\n{tipologia}"
+        etiqueta = etiqueta_unidad(unidad, tipologia, camas, pax, vendible)
         c = ws.cell(row=fila, column=1, value=etiqueta)
         c.font = Font(bold=True, size=9, color=NAVY if vendible else "7A7262")
         c.fill = PatternFill("solid", start_color=CREAM if vendible else INTERNO)
         c.alignment = IZQ
         c.border = BORDE
-        ws.row_dimensions[fila].height = 30
+        ws.row_dimensions[fila].height = 42
 
         for d in range(1, dias_mes + 1):
             finde = dt.date(anio, mes, d).weekday() >= 5
