@@ -205,9 +205,9 @@ def hoja_referencias(wb, filas):
     titulo(f, "TARIFAS POR DEPARTAMENTO, POR NOCHE"); f += 1
     linea(f, "Complejo / tipología", "Neto", "Final con IVA (lo que se cobra)"); f += 1
     tarifas = [
-        ("El Descanso · Monoambiente", 140000),
-        ("El Descanso · 2 dormitorios", 160000),
-        ("Carmela · 1 dormitorio", 180000),
+        ("El Descanso · Monoambiente", 180000),
+        ("El Descanso · 2 dormitorios", 195000),
+        ("Carmela · 1 dormitorio", 195000),
         ("Carmela · 2 dormitorios", 220000),
         ("Centro de Playa · Monoambiente", 160000),
         ("Centro de Playa · 1 dormitorio", 160000),

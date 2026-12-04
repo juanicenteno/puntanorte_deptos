@@ -51,7 +51,7 @@ export const COMPLEJOS = [
     imagen: '/img/carmela-1.webp',
     galeria: ['/img/carmela-1.webp', '/img/carmela-2.webp'],
     tipologias: [
-      { id: '1-dorm', nombre: '1 dormitorio', neto: 180000 },
+      { id: '1-dorm', nombre: '1 dormitorio', neto: 195000 },
       { id: '2-dorm', nombre: '2 dormitorios', neto: 220000 },
     ],
     unidades: [
@@ -111,8 +111,8 @@ export const COMPLEJOS = [
       '/img/descanso/depa-08-bano.webp',
     ],
     tipologias: [
-      { id: 'mono', nombre: 'Monoambiente', neto: 140000 },
-      { id: '2-dorm', nombre: '2 dormitorios', neto: 160000 },
+      { id: 'mono', nombre: 'Monoambiente', neto: 180000 },
+      { id: '2-dorm', nombre: '2 dormitorios', neto: 195000 },
     ],
     unidades: [
       { nombre: 'Mono 01', tipo: 'Monoambiente', tipologia: 'mono', camas: '3 individuales', pax: 3, vendible: true },
@@ -160,9 +160,18 @@ export const COMPLEJOS = [
     coords: '-41.6311602,-65.0286624',
     mapsQuery: 'Quilimbay 460, R8532 Playas Doradas, Río Negro, Argentina',
     mapsUrl: 'https://maps.app.goo.gl/1F85ZTrgofY8t96x5',
-    // TODO: faltan fotos reales de este complejo (pedidas a los dueños)
-    imagen: '',
-    galeria: [],
+    imagen: '/img/centro/vista-al-mar.webp',
+    galeria: [
+      '/img/centro/vista-al-mar.webp',
+      '/img/centro/ambiente.webp',
+      '/img/centro/dormitorio.webp',
+      '/img/centro/cocina.webp',
+      '/img/centro/balcon.webp',
+      '/img/centro/dormitorio-2.webp',
+      '/img/centro/sofa-cama.webp',
+      '/img/centro/cocina-2.webp',
+      '/img/centro/bano.webp',
+    ],
     tipologias: [
       { id: 'mono', nombre: 'Monoambiente', neto: 160000 },
       { id: '1-dorm', nombre: '1 dormitorio', neto: 160000 },

@@ -195,11 +195,11 @@ SEED_COMPLEJOS = [
 # la web (src/data/complejos.js), que es lo que ve el cliente.
 IVA = 0.21
 TARIFAS_NETAS = {
-    ("Carmela", "1 dormitorio"): 180000,
+    ("Carmela", "1 dormitorio"): 195000,
     ("Carmela", "2 dormitorios"): 220000,
-    ("El Descanso", "Monoambiente"): 140000,
-    ("El Descanso", "Monoambiente amplio"): 140000,
-    ("El Descanso", "2 dormitorios"): 160000,
+    ("El Descanso", "Monoambiente"): 180000,
+    ("El Descanso", "Monoambiente amplio"): 180000,
+    ("El Descanso", "2 dormitorios"): 195000,
     ("Centro de Playa", "Monoambiente"): 160000,
     ("Centro de Playa", "1 dormitorio"): 160000,
 }

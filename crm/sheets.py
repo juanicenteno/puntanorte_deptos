@@ -177,15 +177,19 @@ def volcar(reservas):
         if str(valor).strip():
             existentes[str(valor).strip()] = i
 
-    nuevas, actualizadas = [], 0
+    nuevas, cambios = [], []
     for r in reservas:
         datos = fila(r)
         n = existentes.get(str(r.get("id")))
         if n:
-            ws.update(values=[datos], range_name=_rango(n))
-            actualizadas += 1
+            cambios.append({"range": _rango(n), "values": [datos]})
         else:
             nuevas.append(datos)
+    # todas las filas existentes en un solo pedido: de a una, una
+    # sincronización completa se comía la cuota de escrituras de Google
+    if cambios:
+        ws.batch_update(cambios)
+    actualizadas = len(cambios)
     if nuevas:
         ws.append_rows(nuevas, value_input_option="USER_ENTERED")
     return len(nuevas), actualizadas
@@ -642,6 +646,19 @@ def _todas_las_reservas():
     return datos
 
 
+def _con_reintento(tarea, intentos=3):
+    """Si Google responde 429 (cuota por minuto), espera y reintenta."""
+    import time
+    for n in range(intentos):
+        try:
+            return tarea()
+        except Exception as e:
+            if "429" not in str(e) or n == intentos - 1:
+                raise
+            print("  Google pidió esperar (cuota por minuto): reintento en 65 s...")
+            time.sleep(65)
+
+
 def _explicar_error(e):
     """Traduce los errores típicos de Google a algo accionable."""
     msg = str(e)
@@ -736,7 +753,7 @@ def main():
             for i, (a, m) in enumerate(sorted(meses)):
                 if i:
                     time.sleep(6)
-                if pintar_mes(libro, a, m):
+                if _con_reintento(lambda: pintar_mes(libro, a, m)):
                     pintados += 1
                     print(f"  {MESES[m - 1]} {a} listo")
             print(f"Grilla: {pintados} meses repintados.")
