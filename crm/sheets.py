@@ -13,6 +13,7 @@ Config en el .env de la raíz del proyecto:
 Uso manual:
     python sheets.py probar        # diagnostica la conexión
     python sheets.py sincronizar   # vuelca todas las reservas
+    python sheets.py proteger      # que solo el CRM pueda escribir la planilla
 """
 
 import calendar
@@ -421,8 +422,53 @@ def crear_hoja_mes(libro, anio, mes):
         ws.freeze(rows=3, cols=1)
     except Exception as e:
         print(f"[sheets] no se pudo congelar el panel de {nombre}: {str(e)[:120]}")
+    try:
+        proteger(libro, [ws])
+    except Exception as e:
+        print(f"[sheets] no se pudo proteger {nombre}: {str(e)[:120]}")
     print(f"[sheets] pestaña creada: {nombre}")
     return ws
+
+
+# ─── protección: la planilla es solo lectura, escribe únicamente el CRM ──
+
+DESCRIPCION_PROTECCION = "Solo la escribe el CRM: los cambios se hacen en /admin"
+
+
+def _mail_cuenta_servicio():
+    import json
+    with open(config()["credenciales"], encoding="utf-8") as f:
+        return json.load(f)["client_email"]
+
+
+def proteger(libro=None, hojas=None):
+    """Protege las pestañas para que solo la cuenta del CRM pueda editarlas.
+    Las personas las siguen viendo, pero Google no les deja escribir.
+    (El dueño de la planilla siempre puede editar: Google no permite quitárselo.)
+    Idempotente: las que ya tienen esta protección no se tocan.
+    Devuelve cuántas pestañas protegió."""
+    libro = libro or _libro()
+    hojas = hojas if hojas is not None else libro.worksheets()
+    datos = libro.fetch_sheet_metadata(
+        params={"fields": "sheets(properties.sheetId,protectedRanges(description,range))"})
+    ya = set()
+    for h in datos.get("sheets", []):
+        for p in h.get("protectedRanges", []):
+            rango = p.get("range", {})
+            # protección de la hoja entera = el rango solo trae el sheetId
+            if p.get("description") == DESCRIPCION_PROTECCION and set(rango) <= {"sheetId"}:
+                ya.add(rango.get("sheetId", 0))
+    mail = _mail_cuenta_servicio()
+    pedidos = [{
+        "addProtectedRange": {"protectedRange": {
+            "range": {"sheetId": ws.id},
+            "description": DESCRIPCION_PROTECCION,
+            "warningOnly": False,
+            "editors": {"users": [mail]},
+        }}} for ws in hojas if ws.id not in ya]
+    if pedidos:
+        libro.batch_update({"requests": pedidos})
+    return len(pedidos)
 
 
 def pintar_mes(libro, anio, mes, crear=True):
@@ -702,6 +748,18 @@ def main():
     accion = sys.argv[1] if len(sys.argv) > 1 else "probar"
     if accion == "probar":
         sys.exit(probar())
+    if accion == "proteger":
+        if not configurado():
+            print("Falta configuración en el .env. Corré: python sheets.py probar")
+            sys.exit(1)
+        try:
+            n = proteger()
+        except Exception as e:
+            _explicar_error(e)
+            sys.exit(1)
+        print(f"Protegidas {n} pestañas nuevas. Solo el CRM ({_mail_cuenta_servicio()}) "
+              "y el dueño de la planilla pueden escribir.")
+        sys.exit(0)
     if accion == "sincronizar":
         if not configurado():
             print("Falta configuración en el .env. Corré: python sheets.py probar")
@@ -757,6 +815,10 @@ def main():
                     pintados += 1
                     print(f"  {MESES[m - 1]} {a} listo")
             print(f"Grilla: {pintados} meses repintados.")
+            # de paso, que ninguna pestaña quede editable a mano
+            n = _con_reintento(lambda: proteger(libro))
+            if n:
+                print(f"Protección: {n} pestañas protegidas (solo escribe el CRM).")
         except Exception as e:
             _explicar_error(e)
             sys.exit(1)
