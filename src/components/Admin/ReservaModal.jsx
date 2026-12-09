@@ -714,6 +714,17 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
               Voucher
             </a>
           )}
+          {editando && !esBloqueo && (
+            <a
+              className="boton_enlace"
+              href={`/api/admin/voucher/${inicial.id}?sin_precio=1`}
+              target="_blank"
+              rel="noopener"
+              title="El mismo voucher sin importes, totales ni pagos"
+            >
+              Voucher sin precio
+            </a>
+          )}
           <span className="espacio" />
           <button type="button" onClick={alCerrar}>Cerrar</button>
           <button type="submit" className="primario" disabled={guardando}>

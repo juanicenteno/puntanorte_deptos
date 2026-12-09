@@ -100,8 +100,10 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 """
 
 
-def html_voucher(r, unidades, pagos):
-    """r: la reserva (dict). unidades: filas del grupo. pagos: lista de pagos."""
+def html_voucher(r, unidades, pagos, sin_precio=False):
+    """r: la reserva (dict). unidades: filas del grupo. pagos: lista de pagos.
+    sin_precio: para el huésped o la empresa que no tiene que ver montos;
+    saca importes, totales, pagos y el estado de pago."""
     moneda = r.get("moneda", "ARS")
     total = sum(u["tarifa_total"] for u in unidades)
     pagado = sum(p["monto"] for p in pagos)
@@ -118,6 +120,9 @@ def html_voucher(r, unidades, pagos):
 
     if r.get("estado") == "cancelada":
         clase, texto_estado = "cancel", "Cancelada"
+    elif sin_precio:
+        # "pendiente de seña" habla de plata: en esta versión no va
+        clase, texto_estado = "", "Reservada"
     elif r.get("estado") == "con_sena":
         clase, texto_estado = "", "Confirmada"
     else:
@@ -136,12 +141,12 @@ def html_voucher(r, unidades, pagos):
             f"<td><b>{_e(u['complejo'])}</b> · {_e(u['depto'])}</td>"
             f"<td>{_e(u.get('tipologia'))}</td>"
             f"<td class='num'>{noches}</td>"
-            f"<td class='num'>{plata(u['tarifa_total'], moneda)}</td>"
-            "</tr>"
+            + ("" if sin_precio else f"<td class='num'>{plata(u['tarifa_total'], moneda)}</td>")
+            + "</tr>"
         )
 
     filas_pagos = ""
-    for p in pagos:
+    for p in ([] if sin_precio else pagos):
         filas_pagos += (
             "<tr>"
             f"<td>{fecha_larga(p['fecha'])}</td>"
@@ -160,6 +165,19 @@ def html_voucher(r, unidades, pagos):
     if r.get("mascotas") == "Sí":
         observaciones = ("Viaja con mascota. " + observaciones).strip()
 
+    # fuera del f-string grande: Python 3.11 (el del VPS) no admite
+    # f-strings con comillas triples anidados
+    th_importe = "" if sin_precio else '<th class="num">Importe</th>'
+    totales = "" if sin_precio else f"""<div class="totales">
+    <table>
+      <tr><td>Subtotal</td><td class="num">{plata(neto, moneda)}</td></tr>
+      <tr><td>IVA 21%</td><td class="num">{plata(impuestos, moneda)}</td></tr>
+      <tr class="total"><td>Total</td><td class="num">{plata(total, moneda)}</td></tr>
+      <tr><td>Pagado</td><td class="num">{plata(pagado, moneda)}</td></tr>
+      <tr class="saldo {'ok' if saldo <= 0 else ''}"><td>Saldo a pagar</td><td class="num">{plata(saldo, moneda)}</td></tr>
+    </table>
+  </div>"""
+
     return f"""<!doctype html>
 <html lang="es-AR"><head>
 <meta charset="utf-8">
@@ -172,6 +190,7 @@ def html_voucher(r, unidades, pagos):
 
 <div class="barra">
   <button onclick="window.print()">Descargar PDF / Imprimir</button>
+  <a href="?{'' if sin_precio else 'sin_precio=1'}">{'Ver con precios' if sin_precio else 'Ver sin precios'}</a>
   <a href="#" onclick="window.close();return false">Cerrar</a>
 </div>
 
@@ -207,27 +226,18 @@ def html_voucher(r, unidades, pagos):
 
   <h2>Alojamiento</h2>
   <table>
-    <thead><tr><th>Unidad</th><th>Tipología</th><th class="num">Noches</th><th class="num">Importe</th></tr></thead>
+    <thead><tr><th>Unidad</th><th>Tipología</th><th class="num">Noches</th>{th_importe}</tr></thead>
     <tbody>{filas}</tbody>
   </table>
 
-  <div class="totales">
-    <table>
-      <tr><td>Subtotal</td><td class="num">{plata(neto, moneda)}</td></tr>
-      <tr><td>IVA 21%</td><td class="num">{plata(impuestos, moneda)}</td></tr>
-      <tr class="total"><td>Total</td><td class="num">{plata(total, moneda)}</td></tr>
-      <tr><td>Pagado</td><td class="num">{plata(pagado, moneda)}</td></tr>
-      <tr class="saldo {'ok' if saldo <= 0 else ''}"><td>Saldo a pagar</td><td class="num">{plata(saldo, moneda)}</td></tr>
-    </table>
-  </div>
+  {totales}
 
   {"<h2>Pagos recibidos</h2><table><thead><tr><th>Fecha</th><th>Medio</th><th class='num'>Importe</th></tr></thead><tbody>" + filas_pagos + "</tbody></table>" if filas_pagos else ""}
 
   <h2>Condiciones</h2>
   <div class="aviso">
     {n['cancelacion']}<br>
-    Tarifa por departamento y por noche, en pesos argentinos, IVA incluido.
-    Solo alojamiento.
+    {'Solo alojamiento.' if sin_precio else 'Tarifa por departamento y por noche, en pesos argentinos, IVA incluido. Solo alojamiento.'}
   </div>
   {f"<h2>Observaciones</h2><div class='aviso'>{observaciones}</div>" if observaciones else ""}
 

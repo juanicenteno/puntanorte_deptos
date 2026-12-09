@@ -946,7 +946,7 @@ def borrar_adjunto(aid: int, u=Depends(usuario_actual)):
 # ────────────────────────────────────────────────────────── voucher
 
 @app.get("/api/admin/voucher/{rid}", response_class=HTMLResponse)
-def ver_voucher(rid: int, u=Depends(usuario_actual)):
+def ver_voucher(rid: int, sin_precio: int = 0, u=Depends(usuario_actual)):
     """Voucher imprimible. Si la reserva es parte de un grupo, salen todas
     sus unidades en el mismo comprobante."""
     con = db.conectar()
@@ -974,7 +974,7 @@ def ver_voucher(rid: int, u=Depends(usuario_actual)):
         )
     ]
     con.close()
-    return HTMLResponse(voucher.html_voucher(r, unidades, pagos))
+    return HTMLResponse(voucher.html_voucher(r, unidades, pagos, sin_precio=bool(sin_precio)))
 
 
 # ────────────────────────────────────────────────────────── usuarios (solo admin)
