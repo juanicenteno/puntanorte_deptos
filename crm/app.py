@@ -836,17 +836,25 @@ def export_informe(desde: str, hasta: str, canceladas: int = 0, complejo_id: int
 
 @app.get("/api/admin/export/disponibilidad", response_class=HTMLResponse)
 def export_disponibilidad(desde: str = "", hasta: str = "", u=Depends(usuario_actual)):
-    """Unidades libres por complejo y por tipo, para imprimir a PDF.
-    Sin fechas: la noche de hoy."""
+    """Plano de ocupación simplificado, día por día (desde y hasta incluidos):
+    cuántas ocupadas hay en cada complejo y cuáles quedan libres.
+    Sin fechas: hoy."""
     desde = desde or hoy_iso()
-    hasta = hasta or (dt.date.fromisoformat(desde) + dt.timedelta(days=1)).isoformat()
-    validar_fechas(desde, hasta)
+    hasta = hasta or desde
+    try:
+        d1, d2 = dt.date.fromisoformat(desde), dt.date.fromisoformat(hasta)
+    except ValueError:
+        raise HTTPException(400, "Fechas inválidas (formato YYYY-MM-DD)")
+    if d2 < d1:
+        raise HTTPException(400, "La fecha final no puede ser anterior a la inicial")
+    if (d2 - d1).days >= disponibilidad_pdf.MAX_DIAS:
+        raise HTTPException(400, f"Máximo {disponibilidad_pdf.MAX_DIAS} días por PDF")
     con = db.conectar()
     try:
-        complejos = disponibilidad_pdf.datos(con, desde, hasta)
+        dias = disponibilidad_pdf.datos(con, desde, hasta)
     finally:
         con.close()
-    return HTMLResponse(disponibilidad_pdf.html_disponibilidad(desde, hasta, complejos))
+    return HTMLResponse(disponibilidad_pdf.html_ocupacion(desde, hasta, dias))
 
 
 # ────────────────────────────────────────────────────────── adjuntos
