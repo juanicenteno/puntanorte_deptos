@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { agrupar, api, fecha, plata, textoDeptos } from "./api.js";
+import { agrupar, api, fecha, iso, plata, textoDeptos } from "./api.js";
 
 function Lista({ titulo, lista, vacio, abrirReserva, tono }) {
   const filas = agrupar(lista);
@@ -32,6 +32,9 @@ function Lista({ titulo, lista, vacio, abrirReserva, tono }) {
 
 export default function Hoy({ version, abrirReserva }) {
   const [d, setD] = useState(null);
+  // PDF de disponibilidad: por defecto, la noche de hoy
+  const [dispoDesde, setDispoDesde] = useState(() => iso(new Date()));
+  const [dispoHasta, setDispoHasta] = useState(() => iso(new Date(Date.now() + 86400000)));
   useEffect(() => {
     api("/hoy").then(setD).catch(() => {});
   }, [version]);
@@ -54,6 +57,22 @@ export default function Hoy({ version, abrirReserva }) {
           <strong>{alertas}</strong>
           <span>Alertas</span>
         </div>
+      </div>
+
+      <div className="filtros">
+        <span>Disponibilidad del</span>
+        <input type="date" value={dispoDesde} onChange={(e) => setDispoDesde(e.target.value)} />
+        <span>al</span>
+        <input type="date" value={dispoHasta} onChange={(e) => setDispoHasta(e.target.value)} />
+        <a
+          className={`boton_enlace ${dispoHasta > dispoDesde ? "" : "inactivo"}`}
+          href={`/api/admin/export/disponibilidad?desde=${dispoDesde}&hasta=${dispoHasta}`}
+          target="_blank"
+          rel="noopener"
+          title="Unidades libres por complejo y por tipo, para guardar como PDF"
+        >
+          PDF disponibilidad
+        </a>
       </div>
 
       <div className="columnas">

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import db
+import disponibilidad as disponibilidad_pdf
 import exportar
 import sheets
 import voucher
@@ -831,6 +832,21 @@ def export_informe(desde: str, hasta: str, canceladas: int = 0, complejo_id: int
     """Informe imprimible: se guarda como PDF desde el navegador."""
     d, res = _datos_export(desde, hasta, canceladas, complejo_id)
     return HTMLResponse(exportar.informe_html(d, res))
+
+
+@app.get("/api/admin/export/disponibilidad", response_class=HTMLResponse)
+def export_disponibilidad(desde: str = "", hasta: str = "", u=Depends(usuario_actual)):
+    """Unidades libres por complejo y por tipo, para imprimir a PDF.
+    Sin fechas: la noche de hoy."""
+    desde = desde or hoy_iso()
+    hasta = hasta or (dt.date.fromisoformat(desde) + dt.timedelta(days=1)).isoformat()
+    validar_fechas(desde, hasta)
+    con = db.conectar()
+    try:
+        complejos = disponibilidad_pdf.datos(con, desde, hasta)
+    finally:
+        con.close()
+    return HTMLResponse(disponibilidad_pdf.html_disponibilidad(desde, hasta, complejos))
 
 
 # ────────────────────────────────────────────────────────── adjuntos
