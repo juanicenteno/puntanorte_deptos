@@ -1688,3 +1688,211 @@ tr.tachada {
     padding-left: 0.4rem;
     border-left: 2px solid var(--gold);
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   PLANO (fase 3): arrastrar, barras a medio día, tooltip, plegables
+════════════════════════════════════════════════════════════════════ */
+.plano_ayuda {
+    margin: 0 0 0.5rem;
+}
+
+.plano_grilla {
+    user-select: none;
+}
+
+/* mientras se arrastra, el puntero "ve" las celdas a través de las barras */
+.plano_grilla.arrastrando .barra_reserva,
+.plano_grilla.arrastrando .celda_dia {
+    cursor: grabbing;
+}
+
+.plano_grilla.arrastrando .barra_reserva {
+    pointer-events: none;
+}
+
+/* complejo: botón que pliega / despliega sus unidades */
+button.fila_complejo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+button.fila_complejo:hover {
+    filter: brightness(1.15);
+}
+
+.fila_complejo .flecha {
+    width: 0.8rem;
+    font-size: 0.7rem;
+}
+
+.fila_complejo .cuenta {
+    margin-left: auto;
+    position: sticky;
+    right: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    opacity: 0.75;
+}
+
+/* barra a medio día y en diagonal: arranca la tarde de la llegada y
+   termina la mañana de la salida */
+.barra_reserva {
+    display: flex;
+    align-items: center;
+    border-radius: 0;
+    padding: 0 0.7rem;
+    clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+    cursor: grab;
+    touch-action: none;
+}
+
+.barra_reserva.corta_izq {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+.barra_reserva.corta_der {
+    clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.barra_reserva.corta_izq.corta_der {
+    clip-path: none;
+}
+
+.barra_reserva .texto {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.barra_reserva:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: -2px;
+}
+
+.barra_reserva.origen_arrastre {
+    opacity: 0.35;
+}
+
+/* bordes para estirar la reserva */
+.barra_reserva .tirador {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 9px;
+    cursor: ew-resize;
+    z-index: 2;
+}
+
+.barra_reserva .tirador.izq {
+    left: 3px;
+}
+
+.barra_reserva .tirador.der {
+    right: 3px;
+}
+
+.barra_reserva:hover .tirador::after {
+    content: "";
+    position: absolute;
+    top: 30%;
+    bottom: 30%;
+    left: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.75);
+}
+
+/* dónde quedaría la reserva al soltar */
+.fantasma {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    padding: 0 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: visible;
+    pointer-events: none;
+    color: var(--navy);
+    background: rgba(176, 141, 87, 0.28);
+    border: 2px dashed var(--gold);
+    border-radius: var(--r-sm);
+}
+
+.fantasma.crear {
+    background: rgba(46, 125, 79, 0.18);
+    border-color: var(--verde);
+}
+
+.fantasma.choca {
+    color: var(--rojo);
+    background: rgba(179, 57, 31, 0.15);
+    border-color: var(--rojo);
+}
+
+.tooltip_plano {
+    position: fixed;
+    z-index: 50;
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.65rem 0.8rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    box-shadow: var(--e3);
+    pointer-events: none;
+}
+
+.tooltip_plano > b {
+    font-size: 0.85rem;
+    color: var(--navy);
+}
+
+.tooltip_plano .notas {
+    font-style: italic;
+}
+
+.chip_mini {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* la etiqueta del fantasma puede salirse del recuadro (una noche es angosta) */
+.fantasma .etiqueta {
+    position: absolute;
+    left: calc(100% + 6px);
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: var(--e2);
+}
+
+.celda_nombre .no_se_vende {
+    margin-left: 0.4rem;
+    font-size: 0.65rem;
+}
+
+/* con la barra en diagonal el outline queda recortado: se marca por dentro */
+.barra_reserva.resaltada {
+    outline: none;
+    filter: brightness(1.12) saturate(1.15);
+    box-shadow: inset 0 0 0 2px var(--navy), inset 0 0 0 4px rgba(255, 255, 255, 0.55);
+}

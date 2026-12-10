@@ -315,7 +315,7 @@ def plano(desde: str, hasta: str, u=Depends(usuario_actual)):
     complejos = []
     for c in con.execute("SELECT * FROM complejos ORDER BY id"):
         deptos = con.execute(
-            "SELECT id, nombre, tipologia, camas, capacidad, vendible FROM departamentos "
+            "SELECT id, nombre, tipologia, camas, capacidad, vendible, tarifa_neta FROM departamentos "
             "WHERE complejo_id = ? AND activo = 1 ORDER BY id",
             (c["id"],),
         ).fetchall()
