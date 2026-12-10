@@ -6,7 +6,7 @@ export const SITE = {
   legalName: 'Punta Norte Deptos',
   tagline: 'Tu lugar en la costa patagónica',
   description:
-    'Departamentos equipados en Playas Doradas, Río Negro. Estadías corporativas para ' +
+    'Departamentos equipados en Playas Doradas y Las Grutas, Río Negro. Estadías corporativas para ' +
     'empresas y contratistas, vacaciones en familia y escapadas en pareja. Consultá ' +
     'disponibilidad y tarifas.',
   url: 'https://puntanortedeptos.com',
@@ -34,7 +34,7 @@ export const SITE = {
   // Mensaje estándar de respuesta a consultas (informe operativo, sección 12)
   mensajeConsulta:
     '¡Hola! Muchas gracias por comunicarte con Punta Norte Deptos. Para ofrecerte la ' +
-    'mejor alternativa en Playas Doradas, ¿podrías indicarnos fecha de ingreso y egreso, ' +
+    'mejor alternativa, ¿podrías indicarnos fecha de ingreso y egreso, ' +
     'cantidad de adultos y menores, si viajan por turismo o trabajo y si tienen algún ' +
     'requerimiento especial? Te compartiremos opciones, fotos, tarifas y disponibilidad.',
 

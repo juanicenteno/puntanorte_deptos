@@ -12,12 +12,12 @@ import {
         <div>
             <span class="eyebrow reveal">Nuestros complejos</span>
             <h2 class="section_title reveal" style="--d:90ms">
-                Tres complejos en Playas Doradas
+                Playas Doradas y Las Grutas
             </h2>
         </div>
         <p class="encabezado_nota reveal" style="--d:180ms">
             Cada complejo tiene su carácter: frente al mar, a cincuenta metros
-            de la playa o sobre la avenida principal. Las tres propiedades se
+            de la playa, sobre la avenida principal o en Las Grutas. Todos se
             coordinan desde el mismo lugar.
         </p>
     </div>
@@ -299,36 +299,12 @@ import {
         }
     }
 
-    /* ─── bento asimétrico: el primer complejo manda ──────────────── */
-    @media (min-width: 1024px) {
+    /* ─── grilla pareja: dos columnas iguales, todas las tarjetas del mismo
+       tamaño (con cuatro complejos quedan dos filas de dos) ──────────── */
+    @media (min-width: 768px) {
         .grid {
-            grid-template-columns: 1.45fr 1fr;
+            grid-template-columns: repeat(2, 1fr);
             gap: 1.75rem;
-        }
-
-        .card:first-child {
-            grid-row: span 2;
-        }
-
-        .card:first-child .card_img {
-            aspect-ratio: auto;
-            flex: 1;
-            min-height: 20rem;
-        }
-
-        .card:first-child h3 {
-            font-size: 2.1rem;
-        }
-
-        /* en la tarjeta alta el que estira es la foto, no el cuerpo:
-           si ambos crecen queda un hueco blanco bajo el texto */
-        .card:first-child .card_body {
-            flex: 0 0 auto;
-            padding: 2rem 2rem 1.9rem;
-        }
-
-        .card:first-child .card_precio {
-            flex: 0 0 auto;
         }
     }
 </style>

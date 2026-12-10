@@ -41,7 +41,7 @@ const jsonLd = {
 };
 
 const msg = encodeURIComponent(
-    `Hola, quiero consultar disponibilidad en ${c.nombre}, Playas Doradas.`
+    `Hola, quiero consultar disponibilidad en ${c.nombre}, ${c.ubicacion}.`
 );
 ---
 
@@ -94,6 +94,7 @@ const msg = encodeURIComponent(
             </tbody>
         </table>
         </div>
+        {c.condiciones && <p class="condiciones">{c.condiciones}</p>}
         <p class="leyenda">{LEYENDA_TARIFAS}</p>
     </section>
 
@@ -335,6 +336,21 @@ const msg = encodeURIComponent(
         font-weight: 300;
         line-height: 1.7;
         color: var(--navy-60);
+        max-width: 70ch;
+    }
+
+    /* condiciones propias del complejo (estadía mínima, qué incluye):
+       más visibles que la leyenda general porque cambian la reserva */
+    .condiciones {
+        margin-top: 1.25rem;
+        padding: 0.8rem 1rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--navy);
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-left: 2px solid var(--gold);
+        border-radius: var(--r-sm);
         max-width: 70ch;
     }
 

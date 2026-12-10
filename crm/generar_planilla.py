@@ -58,7 +58,7 @@ def unidades_publicadas():
     filas = []
     for nombre, _ubic, publicado, unidades in db.SEED_COMPLEJOS:
         if not publicado:
-            continue  # Las Grutas no entra: se gestiona aparte
+            continue  # los complejos sin publicar no entran
         for unidad, tipologia, camas, pax, vendible in unidades:
             filas.append((nombre, unidad, tipologia, camas, pax, vendible))
     return filas
@@ -211,6 +211,7 @@ def hoja_referencias(wb, filas):
         ("Carmela · 2 dormitorios", 220000),
         ("Centro de Playa · Monoambiente", 160000),
         ("Centro de Playa · 1 dormitorio", 160000),
+        ("India (Las Grutas) · Monoambiente", 130000),
     ]
     for nombre, neto in tarifas:
         ws.cell(row=f, column=1, value=nombre).font = Font(size=10)

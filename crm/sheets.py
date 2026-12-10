@@ -298,6 +298,7 @@ def etiqueta_unidad(unidad, tipologia="", camas="", capacidad=0, vendible=1):
 #   A  monoambientes
 #   B  2 dormitorios de El Descanso y 1 dormitorio de Carmela (mismo rango)
 #   C  2 dormitorios de Carmela (premium)
+#   D  India, en Las Grutas (otra localidad: no se suma a A)
 RESUMEN = "RESUMEN DEL DÍA"
 FILAS_RESUMEN = [
     ("ocupadas", "Ocupadas"),
@@ -306,10 +307,14 @@ FILAS_RESUMEN = [
     ("A", "A · Monoambientes libres"),
     ("B", "B · 2 dorm. Descanso / 1 dorm. Carmela libres"),
     ("C", "C · 2 dorm. Carmela (premium) libres"),
+    ("D", "D · India (Las Grutas) libres"),
 ]
 
 
 def grupo_unidad(complejo, tipologia):
+    # India está en Las Grutas: va aparte para no mezclarlo con Playas Doradas
+    if complejo.upper() == "INDIA":
+        return "D"
     t = (tipologia or "").lower()
     if t.startswith("monoambiente"):
         return "A"
@@ -471,6 +476,43 @@ def proteger(libro=None, hojas=None):
     return len(pedidos)
 
 
+def _agregar_unidades_faltantes(ws, mapa, inventario, dias):
+    """Si en el CRM hay unidades que la pestaña no tiene (un complejo nuevo,
+    como India), las inserta al final de las unidades, antes del resumen,
+    cada grupo con su fila de complejo. Devuelve True si agregó algo."""
+    faltan = [u for u in inventario if (u["complejo"].upper(), u["unidad"]) not in mapa]
+    if not faltan:
+        return False
+    filas, cabeceras = [], []
+    actual = None
+    for u in faltan:
+        if u["complejo"] != actual:
+            actual = u["complejo"]
+            cabeceras.append(len(filas))
+            filas.append([actual.upper()] + [""] * dias)
+        filas.append([etiqueta_unidad(u["unidad"], u["tipologia"], u["camas"],
+                                      u["capacidad"], u["vendible"])] + [""] * dias)
+    desde = max(mapa.values()) + 1
+    # se insertan filas nuevas: lo de abajo (separador y resumen) baja solo
+    ws.insert_rows(filas, row=desde, value_input_option="RAW")
+    letra = _col(dias + 1)
+    formatos = [{
+        "range": f"A{desde}:A{desde + len(filas) - 1}",
+        "format": {"backgroundColor": _rgb(CREAM), "wrapStrategy": "WRAP",
+                   "verticalAlignment": "MIDDLE",
+                   "textFormat": {"bold": True, "fontSize": 9, "foregroundColor": _rgb(NAVY)}},
+    }]
+    for i in cabeceras:
+        formatos.append({
+            "range": f"A{desde + i}:{letra}{desde + i}",
+            "format": {"backgroundColor": _rgb(NAVY),
+                       "textFormat": {"bold": True, "fontSize": 9, "foregroundColor": _rgb(GOLD_LT)}},
+        })
+    ws.batch_format(formatos)
+    print(f"[sheets] {ws.title}: agregadas {len(faltan)} unidades nuevas")
+    return True
+
+
 def pintar_mes(libro, anio, mes, crear=True):
     """Reescribe la grilla del mes desde la base. Idempotente: lo que ya no
     está en el CRM desaparece de la planilla. Si la pestaña no existe la
@@ -490,11 +532,14 @@ def pintar_mes(libro, anio, mes, crear=True):
     siguiente = dt.date(anio + (mes == 12), (mes % 12) + 1, 1)
 
     reservas = _reservas_entre(primero.isoformat(), siguiente.isoformat())
+    inventario_lista = _inventario()
     complejos = {r["complejo"].upper() for r in reservas}
-    complejos |= {"CARMELA", "EL DESCANSO", "CENTRO DE PLAYA", "LAS GRUTAS"}
+    complejos |= {u["complejo"].upper() for u in inventario_lista}
     mapa = _mapa_filas(ws, complejos)
     if not mapa:
         return False
+    if _agregar_unidades_faltantes(ws, mapa, inventario_lista, dias):
+        mapa = _mapa_filas(ws, complejos)
     ultima = max(mapa.values())
 
     # 1) matriz de textos, toda en blanco y después se completa

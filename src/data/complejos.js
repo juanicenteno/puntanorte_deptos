@@ -78,7 +78,7 @@ export const COMPLEJOS = [
       'El Descanso está cerca del mar, a 50 metros de Carmela, con un perfil pensado para ' +
       'familias. Son once unidades entre monoambientes y departamentos de dos dormitorios, ' +
       'equipadas para estadías de vacaciones o de trabajo. Es el complejo con más capacidad ' +
-      'de los tres, así que es la primera opción para grupos.',
+      'de todos, así que es la primera opción para grupos.',
     destacados: [
       'Cerca del mar',
       'A 50 m de Carmela',
@@ -184,22 +184,51 @@ export const COMPLEJOS = [
   },
 
   {
-    slug: 'las-grutas',
-    nombre: 'Las Grutas',
-    // NO PUBLICAR: pendiente de autorización de Dirección (informe operativo,
-    // sección "lo que no tiene que aparecer"). Los datos quedan acá para poder
-    // activarlo con una sola línea cuando lo autoricen.
-    publicado: false,
+    slug: 'india',
+    nombre: 'India',
+    publicado: true,
     ubicacion: 'Las Grutas',
     localidad: 'San Antonio Oeste, Río Negro',
-    resumen: 'Pendiente de autorización.',
-    descripcion: 'Pendiente de autorización de Dirección.',
-    destacados: [],
+    resumen:
+      'Seis monoambientes amplios en Las Grutas, pensados para una familia de ' +
+      'cuatro. Limpieza incluida, estadía mínima de tres noches.',
+    descripcion:
+      'India está en Las Grutas. Son seis monoambientes amplios, cada uno con cama ' +
+      'matrimonial, sofá cama y una cama nido (sommier con otra cama abajo): entran ' +
+      'cómodos una pareja y dos chicos. La limpieza está incluida; no hay desayuno. ' +
+      'La estadía mínima es de tres noches.',
+    destacados: [
+      'Para una pareja y dos chicos',
+      'Limpieza incluida',
+      'Estadía mínima de 3 noches',
+      'Sin desayuno',
+    ],
+    // condiciones propias del complejo: salen junto a la tabla de precios
+    condiciones: 'Estadía mínima de 3 noches. Incluye limpieza. Sin desayuno.',
+    // sin calle todavía: el punto exacto del mapa lo pasaron los dueños
+    direccion: 'Las Grutas, San Antonio Oeste, Río Negro',
+    coords: '-40.80674362182617,-65.08553314208984',
+    mapsUrl: 'https://www.google.com/maps?q=-40.80674362182617,-65.08553314208984&z=17&hl=es',
     mapsQuery: 'Las Grutas, Río Negro, Argentina',
-    imagen: '/img/las-grutas-1.webp',
-    galeria: [],
-    tipologias: [],
-    unidades: [],
+    imagen: '/img/india/frente.webp',
+    galeria: [
+      '/img/india/frente.webp',
+      '/img/india/ambiente.webp',
+      '/img/india/dormitorio.webp',
+      '/img/india/fachada.webp',
+      '/img/india/ambiente-2.webp',
+      '/img/india/cama.webp',
+      '/img/india/fachada-2.webp',
+    ],
+    tipologias: [{ id: 'mono', nombre: 'Monoambiente', neto: 130000 }],
+    unidades: [1, 2, 3, 4, 5, 6].map((n) => ({
+      nombre: `Mono 0${n}`,
+      tipo: 'Monoambiente',
+      tipologia: 'mono',
+      camas: '1 matrimonial + 1 sofá cama + 1 cama nido',
+      pax: 4,
+      vendible: true,
+    })),
   },
 ];
 
