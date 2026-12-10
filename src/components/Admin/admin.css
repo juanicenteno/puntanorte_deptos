@@ -1466,3 +1466,225 @@ tr.tachada {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ─── reserva con varias unidades ─────────────────────────────────── */
+.modal.modal_reserva {
+    width: min(100%, 820px);
+}
+
+.unidades,
+.datos_reserva {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.datos_reserva {
+    border-top: 1px solid var(--line);
+    padding-top: 0.9rem;
+}
+
+.seccion_titulo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.unidades h3,
+.datos_reserva h3,
+.adjuntos h3 {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--navy-60);
+}
+
+.chico_boton {
+    font-size: 0.8rem;
+    padding: 0.35rem 0.8rem;
+}
+
+.etiqueta_grupo.cancelada {
+    background: #999;
+}
+
+.tabla_unidades th {
+    position: static; /* dentro del modal no hace falta pegarlo arriba */
+}
+
+.tabla_unidades tbody tr {
+    cursor: default;
+}
+
+.tabla_unidades td small {
+    display: block;
+    font-size: 0.7rem;
+    line-height: 1.3;
+}
+
+.tabla_unidades td:nth-child(2) {
+    white-space: nowrap;
+}
+
+.tabla_unidades .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tabla_unidades .acciones {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tabla_unidades .acciones .enlace + .enlace {
+    margin-left: 0.7rem;
+}
+
+.tabla_unidades .enlace.rojo {
+    color: var(--rojo);
+}
+
+.tabla_unidades tfoot td {
+    border-top: 1px solid var(--line-fuerte);
+    font-size: 0.8rem;
+    color: var(--navy-60);
+}
+
+.tabla_unidades tr.en_edicion {
+    background: var(--cream);
+    box-shadow: inset 2px 0 0 var(--gold);
+}
+
+.editor_unidad {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--line-fuerte);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 var(--r-md) var(--r-md) 0;
+    background: var(--cream-lt);
+    animation: fundir 0.3s var(--ease-out) both;
+}
+
+.editor_unidad h4 {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.editor_botones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+}
+
+.seguimiento summary {
+    cursor: pointer;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--navy-60);
+}
+
+.seguimiento ul {
+    list-style: none;
+    margin-top: 0.5rem;
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+.seguimiento li {
+    font-size: 0.8rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed rgba(20, 36, 46, 0.09);
+}
+
+/* plano: al pasar por una barra se marcan las otras unidades de la reserva */
+.barra_reserva.resaltada {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+    z-index: 3;
+}
+
+/* ── fase 2: cancelación con motivo, notas, copia ── */
+.barra_estado {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--r-sm);
+    background: var(--cream);
+    border-left: 3px solid #b0a48a;
+    font-size: 0.85rem;
+}
+
+.barra_estado .espacio {
+    flex: 1;
+}
+
+.barra_estado .punto {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #b0a48a;
+    flex: none;
+}
+
+.barra_estado.cancelada {
+    background: #fbefec;
+    border-left-color: var(--rojo);
+}
+
+.barra_estado.cancelada .punto {
+    background: var(--rojo);
+}
+
+.panel_cancelar {
+    padding: 0.8rem 1rem;
+    border: 1px solid rgba(179, 57, 31, 0.35);
+    border-radius: var(--r-sm);
+    background: #fdf6f4;
+}
+
+.panel_cancelar h3 {
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+    color: var(--rojo);
+}
+
+.aviso_copia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.4rem 1rem;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.6rem;
+    border-left: 3px solid var(--gold);
+    background: #fdf8ec;
+    font-size: 0.85rem;
+}
+
+.aviso_copia span {
+    flex-basis: 100%;
+}
+
+.aviso_copia label {
+    max-width: 12rem;
+}
+
+.seguimiento .nota_nueva {
+    margin-top: 0.5rem;
+    align-items: center;
+}
+
+.seguimiento .nota_nueva input {
+    flex: 1;
+}
+
+.seguimiento li.es_nota {
+    background: #fdf8ec;
+    padding-left: 0.4rem;
+    border-left: 2px solid var(--gold);
+}

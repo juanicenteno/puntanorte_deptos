@@ -20,6 +20,8 @@ function rangoInicial() {
 export default function Plano({ version, abrirReserva }) {
   const [rango, setRango] = useState(rangoInicial);
   const [datos, setDatos] = useState(null);
+  // reserva bajo el mouse: se resaltan todas sus unidades en el plano
+  const [grupoResaltado, setGrupoResaltado] = useState(null);
 
   // el rango es inclusivo en los dos extremos; si está al revés o es
   // demasiado largo se acomoda solo en vez de romper
@@ -52,6 +54,12 @@ export default function Plano({ version, abrirReserva }) {
 
   const hoy = iso(new Date());
   const recortado = dias.length === MAX_DIAS;
+
+  // cuántas unidades tiene cada reserva (para el tooltip)
+  const porGrupo = {};
+  for (const r of datos.reservas) {
+    if (r.grupo_id) (porGrupo[r.grupo_id] ||= []).push(r);
+  }
 
   const indice = (fechaIso) =>
     Math.round((new Date(fechaIso + "T12:00:00") - dias[0]) / DIA_MS);
@@ -112,7 +120,8 @@ export default function Plano({ version, abrirReserva }) {
 
           {datos.complejos.map((c) => (
             <Grupo key={c.id} complejo={c} dias={dias} hoy={hoy}
-                   reservas={datos.reservas} indice={indice} abrirReserva={abrirReserva} />
+                   reservas={datos.reservas} indice={indice} abrirReserva={abrirReserva}
+                   porGrupo={porGrupo} resaltado={grupoResaltado} resaltar={setGrupoResaltado} />
           ))}
         </div>
       </div>
@@ -120,7 +129,7 @@ export default function Plano({ version, abrirReserva }) {
   );
 }
 
-function Grupo({ complejo, dias, hoy, reservas, indice, abrirReserva }) {
+function Grupo({ complejo, dias, hoy, reservas, indice, abrirReserva, ...resto }) {
   return (
     <>
       <div className="fila_complejo" style={{ gridColumn: `1 / span ${dias.length + 1}` }}>
@@ -130,14 +139,14 @@ function Grupo({ complejo, dias, hoy, reservas, indice, abrirReserva }) {
         const propias = reservas.filter((r) => r.depto_id === d.id);
         return (
           <FilaDepto key={d.id} depto={d} dias={dias} hoy={hoy} reservas={propias}
-                     indice={indice} abrirReserva={abrirReserva} />
+                     indice={indice} abrirReserva={abrirReserva} {...resto} />
         );
       })}
     </>
   );
 }
 
-function FilaDepto({ depto, dias, hoy, reservas, indice, abrirReserva }) {
+function FilaDepto({ depto, dias, hoy, reservas, indice, abrirReserva, porGrupo, resaltado, resaltar }) {
   const n = dias.length;
   return (
     <>
@@ -163,18 +172,24 @@ function FilaDepto({ depto, dias, hoy, reservas, indice, abrirReserva }) {
           const color = ocup ? ocup.color : (ESTADOS[r.estado]?.color || "#666");
           const texto = ocup
             ? (r.notas || ocup.nombre)
-            : `R${r.id} · ${r.huesped}${r.empresa ? ` (${r.empresa})` : ""}`;
+            : `R${r.numero || r.id} · ${r.huesped}${r.empresa ? ` (${r.empresa})` : ""}`;
+          const hermanas = (porGrupo[r.grupo_id] || []).filter((x) => x.id !== r.id);
+          const otras = hermanas.length
+            ? `\nMisma reserva: ${hermanas.map((x) => `${x.complejo} · ${x.depto}`).join(", ")}`
+            : "";
           return (
             <button
               key={r.id}
               type="button"
-              className="barra_reserva"
+              className={`barra_reserva ${hermanas.length && resaltado === r.grupo_id ? "resaltada" : ""}`}
+              onMouseEnter={() => resaltar(r.grupo_id)}
+              onMouseLeave={() => resaltar(null)}
               style={{
                 left: `calc(${(ini / n) * 100}% + 2px)`,
                 width: `calc(${((fin - ini) / n) * 100}% - 4px)`,
                 background: color,
               }}
-              title={`${texto} · ${r.llegada} → ${r.salida}`}
+              title={`${texto} · ${r.llegada} → ${r.salida}${otras}`}
               onClick={(e) => {
                 e.stopPropagation();
                 abrirReserva(r);

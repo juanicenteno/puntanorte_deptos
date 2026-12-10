@@ -39,31 +39,48 @@ export const fecha = (isoStr) => {
 export const plata = (n, moneda = "ARS") =>
   `${moneda === "USD" ? "US$" : "$"} ${Math.round(n).toLocaleString("es-AR")}`;
 
-/** Junta en una sola fila las reservas que se cargaron como grupo (varias unidades). */
+/** Junta en una sola fila las unidades de una misma reserva (mismo grupo_id).
+ *  La fila muestra la primera llegada y la última salida del grupo. Las
+ *  unidades quitadas de una reserva que sigue activa no suman. */
 export function agrupar(lista) {
-  const mapa = new Map();
+  const grupos = new Map();
   for (const r of lista) {
     const clave = r.grupo_id || `r${r.id}`;
-    const previo = mapa.get(clave);
-    if (!previo) {
-      mapa.set(clave, { ...r, unidades: [r], deptos: [r.depto] });
-    } else {
-      previo.unidades.push(r);
-      previo.deptos.push(r.depto);
-      previo.tarifa_total = round2(previo.tarifa_total + r.tarifa_total);
-      previo.pagado = round2(previo.pagado + r.pagado);
-      previo.saldo = round2(previo.saldo + r.saldo);
-    }
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(r);
   }
-  return [...mapa.values()];
+  return [...grupos.values()].map((filas) => {
+    const activas = filas.filter((r) => r.estado !== "cancelada");
+    const usar = activas.length ? activas : filas;
+    const base = usar.reduce((a, b) => (b.id < a.id ? b : a));
+    const complejos = [...new Set(usar.map((r) => r.complejo))];
+    return {
+      ...base,
+      id: base.numero || Math.min(...filas.map((r) => r.id)),
+      estado: activas.length ? base.estado : "cancelada",
+      // por qué se canceló (las unidades quitadas antes no cuentan)
+      cancel_motivo: activas.length
+        ? ""
+        : filas.find((r) => r.cancel_motivo && r.cancel_motivo !== "quitada")?.cancel_motivo || "",
+      llegada: usar.reduce((m, r) => (r.llegada < m ? r.llegada : m), usar[0].llegada),
+      salida: usar.reduce((m, r) => (r.salida > m ? r.salida : m), usar[0].salida),
+      unidades: usar,
+      deptos: usar.map((r) => (complejos.length > 1 ? `${r.complejo} · ${r.depto}` : r.depto)),
+      complejos,
+      tarifa_total: round2(usar.reduce((s, r) => s + r.tarifa_total, 0)),
+      // los pagos de unidades quitadas se mudan a otra del grupo, así que se suman todas
+      pagado: round2(filas.reduce((s, r) => s + r.pagado, 0)),
+      saldo: round2(usar.reduce((s, r) => s + r.tarifa_total, 0) - filas.reduce((s, r) => s + r.pagado, 0)),
+    };
+  });
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-/** "Carmela · Depto 1" o "Carmela · 5 deptos" según el tamaño del grupo. */
+/** "Carmela · Depa 01", "Carmela · 3 deptos" o "Carmela + El Descanso · 3 deptos". */
 export const textoDeptos = (r) =>
   r.unidades?.length > 1
-    ? `${r.complejo} · ${r.unidades.length} deptos`
+    ? `${(r.complejos || [r.complejo]).join(" + ")} · ${r.unidades.length} deptos`
     : `${r.complejo} · ${r.depto}`;
 
 /** Tipos de ocupación que no son una venta (ocupan la unidad igual). */
@@ -78,3 +95,17 @@ export const ESTADOS = {
   con_sena: { nombre: "Con seña", color: "#3f9960" },
   cancelada: { nombre: "Cancelada", color: "#999" },
 };
+
+/** Por qué se cayó una reserva (mismas claves que MOTIVOS_CANCELACION en app.py). */
+export const MOTIVOS_CANCELACION = {
+  pasajero: "Canceló el pasajero",
+  sin_respuesta: "Sin respuesta / no pagó la seña",
+  no_show: "No se presentó (no-show)",
+  error: "Error de carga",
+  otro: "Otro motivo",
+};
+
+/** Etiqueta corta para la lista: "No-show" se distingue de una cancelación común. */
+export const textoCancelada = (motivo) => (motivo === "no_show" ? "No-show" : "Cancelada");
+
+export const noches = (n) => `${n} ${n === 1 ? "noche" : "noches"}`;

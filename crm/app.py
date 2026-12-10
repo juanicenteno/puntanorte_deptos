@@ -195,7 +195,9 @@ def fila_reserva(con, fila):
 CONSULTA_RESERVAS = """
     SELECT r.*, d.nombre AS depto, d.tipologia, d.camas, d.capacidad,
            c.nombre AS complejo, c.id AS complejo_id,
-           e.nombre AS empresa
+           e.nombre AS empresa,
+           -- el número de la reserva es el de su primera unidad
+           (SELECT min(x.id) FROM reservas x WHERE x.grupo_id = r.grupo_id) AS numero
     FROM reservas r
     JOIN departamentos d ON d.id = r.depto_id
     JOIN complejos c ON c.id = d.complejo_id
@@ -347,6 +349,7 @@ def disponibilidad(desde: str, hasta: str, excluir: int = 0, pax: int = 0, u=Dep
                 "id": c["id"],
                 "nombre": c["nombre"],
                 "ubicacion": c["ubicacion"],
+                "minimo_noches": c["minimo_noches"],
                 "total": total,
                 "libres": len(libres),
                 "deptos_libres": libres,
@@ -399,8 +402,10 @@ def listar_reservas(
     if not canceladas:
         cond.append("r.estado != 'cancelada'")
     if q:
-        cond.append("(r.huesped LIKE ? OR e.nombre LIKE ? OR CAST(r.id AS TEXT) = ?)")
-        params += [f"%{q}%", f"%{q}%", q]
+        # por número: trae la reserva entera (todas las unidades de ese grupo)
+        cond.append("(r.huesped LIKE ? OR e.nombre LIKE ? OR r.grupo_id IN "
+                    "(SELECT grupo_id FROM reservas WHERE CAST(id AS TEXT) = ?))")
+        params += [f"%{q}%", f"%{q}%", q.lstrip("#")]
     if estado:
         cond.append("r.estado = ?")
         params.append(estado)
@@ -466,6 +471,17 @@ def validar_reserva(datos: ReservaDatos):
         raise HTTPException(400, "Falta el nombre del huésped o referencia")
 
 
+class UnidadDatos(BaseModel):
+    """Una unidad dentro de una reserva: qué depto, qué fechas, cuánta gente
+    y cuánto cobra. tarifa_total None = la calcula el backend (neto + IVA x noches)."""
+    depto_id: int
+    llegada: str
+    salida: str
+    adultos: int = 1
+    menores: int = 0
+    tarifa_total: float | None = None
+
+
 class ReservaNueva(ReservaDatos):
     """Alta: se elige el complejo y cuántas unidades; el depto se asigna solo.
     depto_ids permite elegir unidades puntuales (y depto_id sigue andando)."""
@@ -478,6 +494,9 @@ class ReservaNueva(ReservaDatos):
     # true = cada unidad cobra su propia tarifa (noches x tarifa + IVA).
     # false = se reparte en partes iguales el total que escribió el operador.
     tarifa_automatica: bool = False
+    # alta con unidades puntuales, cada una con sus fechas, pax y tarifa
+    # (pueden ser de complejos distintos). Si viene, manda sobre lo de arriba.
+    unidades: list[UnidadDatos] = []
 
 
 def repartir(total, n):
@@ -511,6 +530,22 @@ def _crear_reserva(con, datos, u):
     # cargan a la vez la misma unidad, la segunda espera y ve el choque
     con.execute("BEGIN IMMEDIATE")
 
+    # 0) alta con unidades explícitas (cada una con sus fechas): el camino del modal nuevo
+    if datos.unidades:
+        grupo = secrets.token_hex(6)
+        cab = cabecera_de(datos)
+        ids = []
+        for un in datos.unidades:
+            validar_fechas(un.llegada, un.salida)
+            chequear_solapamiento(con, un.depto_id, un.llegada, un.salida)
+            ids.append(insertar_unidad(con, grupo, cab, un, u["usuario"]))
+        registrar(con, u["usuario"], "crear", "reserva", ids[0],
+                  f"{datos.huesped or datos.tipo} ({len(ids)} unidad/es)")
+        con.commit()
+        con.close()
+        sincronizar(ids=ids)
+        return {"grupo_id": grupo, "ids": ids, "reserva": detalle_reserva(ids[0], u)}
+
     # 1) qué unidades se usan: las elegidas a mano, o las primeras libres del complejo
     elegidos = datos.depto_ids or ([datos.depto_id] if datos.depto_id else [])
     if elegidos:
@@ -537,7 +572,9 @@ def _crear_reserva(con, datos, u):
         raise HTTPException(400, "Elegí un complejo o al menos un departamento")
 
     # 2) una fila por unidad, todas con el mismo grupo
-    grupo = secrets.token_hex(6) if len(elegidos) > 1 else None
+    # toda reserva tiene grupo, aunque sea de una sola unidad: así después se
+    # le pueden sumar unidades sin convertirla
+    grupo = secrets.token_hex(6)
     if datos.tarifa_automatica and datos.tipo == "reserva":
         # cada unidad cobra lo suyo: un monoambiente y un dos ambientes del
         # mismo grupo no valen lo mismo, así que repartir en partes iguales
@@ -620,7 +657,9 @@ def cancelar_reserva(rid: int, u=Depends(usuario_actual)):
     if not con.execute("SELECT 1 FROM reservas WHERE id = ?", (rid,)).fetchone():
         con.close()
         raise HTTPException(404, "Reserva inexistente")
-    con.execute("UPDATE reservas SET estado='cancelada', modificado=? WHERE id=?", (db.ahora(), rid))
+    con.execute(
+        "UPDATE reservas SET estado='cancelada', cancel_motivo='otro', modificado=? WHERE id=?", (db.ahora(), rid)
+    )
     registrar(con, u["usuario"], "cancelar", "reserva", rid)
     con.commit()
     con.close()
@@ -665,7 +704,7 @@ def agregar_pago_grupo(grupo_id: str, datos: PagoDatos, u=Depends(usuario_actual
     if not filas:
         con.close()
         raise HTTPException(404, "Grupo inexistente")
-    for rid, monto in zip([f["id"] for f in filas], repartir(datos.monto, len(filas))):
+    for rid, monto in zip([f["id"] for f in filas], repartir_pago(con, filas, datos.monto)):
         con.execute(
             "INSERT INTO pagos (reserva_id, fecha, monto, metodo, nota, creado_por) VALUES (?, ?, ?, ?, ?, ?)",
             (rid, datos.fecha, monto, datos.metodo, datos.nota, u["usuario"]),
@@ -673,29 +712,435 @@ def agregar_pago_grupo(grupo_id: str, datos: PagoDatos, u=Depends(usuario_actual
     registrar(con, u["usuario"], "pago grupo", "reserva", filas[0]["id"],
               f"{datos.monto} en {len(filas)} deptos ({datos.metodo})")
     con.commit()
-    primera = filas[0]["id"]
     con.close()
     sincronizar(grupo_id=grupo_id)
-    return detalle_reserva(primera, u)
+    return detalle_grupo(grupo_id, u)
+
+
+# Por qué se cayó una reserva. "quitada" no es una cancelación: es una unidad
+# que se sacó de una reserva que sigue en pie.
+MOTIVOS_CANCELACION = {
+    "pasajero": "Canceló el pasajero",
+    "sin_respuesta": "Sin respuesta / no pagó la seña",
+    "no_show": "No se presentó (no-show)",
+    "error": "Error de carga",
+    "otro": "Otro motivo",
+}
+
+
+class CancelarDatos(BaseModel):
+    motivo: str = "otro"
+    nota: str = ""
 
 
 @app.post("/api/admin/grupos/{grupo_id}/cancelar")
-def cancelar_grupo(grupo_id: str, u=Depends(usuario_actual)):
+def cancelar_grupo(grupo_id: str, datos: CancelarDatos | None = None, u=Depends(usuario_actual)):
+    datos = datos or CancelarDatos()
+    if datos.motivo not in MOTIVOS_CANCELACION:
+        raise HTTPException(400, "Motivo de cancelación inválido")
     con = db.conectar()
-    filas = con.execute("SELECT id FROM reservas WHERE grupo_id = ?", (grupo_id,)).fetchall()
-    if not filas:
+    try:
+        filas = con.execute(
+            "SELECT id FROM reservas WHERE grupo_id = ? AND estado != 'cancelada' ORDER BY id", (grupo_id,)
+        ).fetchall()
+        if not filas:
+            raise HTTPException(404, "Reserva inexistente o ya cancelada")
+        con.execute(
+            """UPDATE reservas SET estado = 'cancelada', cancel_motivo = ?, cancel_nota = ?, modificado = ?
+               WHERE grupo_id = ? AND estado != 'cancelada'""",
+            (datos.motivo, datos.nota.strip(), db.ahora(), grupo_id),
+        )
+        detalle = MOTIVOS_CANCELACION[datos.motivo] + (f": {datos.nota.strip()}" if datos.nota.strip() else "")
+        registrar(con, u["usuario"], "cancelar grupo", "reserva", filas[0]["id"],
+                  f"{len(filas)} deptos · {detalle}")
+        con.commit()
+    finally:
         con.close()
-        raise HTTPException(404, "Grupo inexistente")
-    con.execute(
-        "UPDATE reservas SET estado='cancelada', modificado=? WHERE grupo_id=?",
-        (db.ahora(), grupo_id),
-    )
-    registrar(con, u["usuario"], "cancelar grupo", "reserva", filas[0]["id"],
-              f"{len(filas)} deptos")
-    con.commit()
-    con.close()
     sincronizar(grupo_id=grupo_id)
-    return {"ok": True, "canceladas": len(filas)}
+    return detalle_grupo(grupo_id, u)
+
+
+@app.post("/api/admin/grupos/{grupo_id}/reactivar")
+def reactivar_grupo(grupo_id: str, u=Depends(usuario_actual)):
+    """Deshace una cancelación (por ejemplo, un no-show que al final llegó).
+    Vuelven las unidades que tenía, si siguen libres."""
+    con = db.conectar()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if con.execute(
+            "SELECT 1 FROM reservas WHERE grupo_id = ? AND estado != 'cancelada'", (grupo_id,)
+        ).fetchone():
+            raise HTTPException(400, "La reserva no está cancelada")
+        filas = con.execute(
+            "SELECT * FROM reservas WHERE grupo_id = ? AND cancel_motivo != 'quitada' ORDER BY id", (grupo_id,)
+        ).fetchall()
+        if not filas:
+            raise HTTPException(404, "Reserva inexistente")
+        for f in filas:
+            chequear_solapamiento(con, f["depto_id"], f["llegada"], f["salida"], excluir_id=f["id"])
+        ids = [f["id"] for f in filas]
+        marcas = ",".join("?" * len(ids))
+        pagado = con.execute(
+            f"SELECT COALESCE(SUM(monto), 0) FROM pagos WHERE reserva_id IN ({marcas})", ids
+        ).fetchone()[0]
+        con.execute(
+            f"""UPDATE reservas SET estado = ?, cancel_motivo = '', cancel_nota = '', modificado = ?
+                WHERE id IN ({marcas})""",
+            ["con_sena" if pagado > 0 else "sin_sena", db.ahora()] + ids,
+        )
+        registrar(con, u["usuario"], "reactivar", "reserva", ids[0], f"{len(ids)} deptos")
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id)
+    return detalle_grupo(grupo_id, u)
+
+
+class NotaDatos(BaseModel):
+    texto: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/admin/grupos/{grupo_id}/notas")
+def agregar_nota(grupo_id: str, datos: NotaDatos, u=Depends(usuario_actual)):
+    """Un comentario en el seguimiento de la reserva ("llamé, no atiende",
+    "pidió cuna"...). Queda con fecha y usuario."""
+    texto = datos.texto.strip()
+    if not texto:
+        raise HTTPException(400, "La nota está vacía")
+    con = db.conectar()
+    try:
+        primera = con.execute("SELECT min(id) FROM reservas WHERE grupo_id = ?", (grupo_id,)).fetchone()[0]
+        if primera is None:
+            raise HTTPException(404, "Reserva inexistente")
+        registrar(con, u["usuario"], "nota", "reserva", primera, texto)
+        con.commit()
+    finally:
+        con.close()
+    return detalle_grupo(grupo_id, u)
+
+
+def repartir_pago(con, filas, monto):
+    """Reparte un pago del grupo según lo que debe cada unidad (si nadie debe,
+    según su tarifa; si todas valen cero, en partes iguales). Antes se dividía
+    en partes iguales y una unidad cara quedaba con saldo y una barata en negativo."""
+    ids = [f["id"] for f in filas]
+    pesos = []
+    for rid in ids:
+        tarifa, pagado = con.execute(
+            """SELECT r.tarifa_total, COALESCE((SELECT SUM(monto) FROM pagos WHERE reserva_id = r.id), 0)
+               FROM reservas r WHERE r.id = ?""",
+            (rid,),
+        ).fetchone()
+        pesos.append((max(tarifa - pagado, 0), tarifa))
+    base = [s for s, _ in pesos]
+    if sum(base) <= 0:
+        base = [t for _, t in pesos]
+    if sum(base) <= 0:
+        return repartir(monto, len(ids))
+    total = sum(base)
+    partes = [round(monto * b / total, 2) for b in base[:-1]]
+    return partes + [round(monto - sum(partes), 2)]
+
+
+# ────────────────────────────────────────────────────────── reserva = grupo de unidades
+#
+# Cada fila de `reservas` es UNA unidad (depto + fechas + pax + tarifa). La
+# reserva que ve el operador es el grupo: todas las filas con el mismo
+# grupo_id. Los datos del titular, el estado y la facturación se guardan
+# repetidos en cada fila y se mantienen iguales desde acá (así la planilla,
+# los exportes y el voucher siguen leyendo fila por fila sin cambios).
+
+CAMPOS_CABECERA = (
+    "tipo", "empresa_id", "huesped", "edades_menores", "motivo", "mascotas",
+    "requerimientos", "telefono", "email", "datos_facturacion", "estado",
+    "venc_sena", "moneda", "origen", "facturacion", "nro_factura", "notas",
+)
+
+
+def cabecera_de(fuente):
+    """Los campos de cabecera, desde un pydantic o desde una fila (dict)."""
+    d = fuente if isinstance(fuente, dict) else fuente.model_dump()
+    cab = {k: d.get(k) for k in CAMPOS_CABECERA}
+    cab["huesped"] = (cab["huesped"] or "").strip()
+    return cab
+
+
+def calcular_tarifa(con, depto_id, llegada, salida):
+    noches = (dt.date.fromisoformat(salida) - dt.date.fromisoformat(llegada)).days
+    neto = con.execute("SELECT tarifa_neta FROM departamentos WHERE id = ?", (depto_id,)).fetchone()
+    if not neto:
+        raise HTTPException(400, f"Departamento inexistente (#{depto_id})")
+    return float(db.tarifa_final(neto[0]) * noches)
+
+
+def insertar_unidad(con, grupo, cab, un, usuario):
+    """Una fila nueva en el grupo, con la cabecera `cab` y los datos de la unidad."""
+    tarifa = un.tarifa_total
+    if tarifa is None:
+        tarifa = calcular_tarifa(con, un.depto_id, un.llegada, un.salida) if cab["tipo"] == "reserva" else 0
+    cur = con.execute(
+        """INSERT INTO reservas (grupo_id, tipo, depto_id, empresa_id, huesped, adultos, menores,
+             edades_menores, motivo, mascotas, requerimientos, telefono, email, datos_facturacion,
+             llegada, salida, estado, venc_sena, tarifa_total, moneda, origen, facturacion,
+             nro_factura, notas, creado_por, creado, modificado)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (grupo, cab["tipo"], un.depto_id, cab["empresa_id"], cab["huesped"], un.adultos, un.menores,
+         cab["edades_menores"], cab["motivo"], cab["mascotas"], cab["requerimientos"],
+         cab["telefono"], cab["email"], cab["datos_facturacion"],
+         un.llegada, un.salida, cab["estado"], cab["venc_sena"], tarifa, cab["moneda"],
+         cab["origen"], cab["facturacion"], cab["nro_factura"], cab["notas"],
+         usuario, db.ahora(), db.ahora()),
+    )
+    return cur.lastrowid
+
+
+def filas_del_grupo(con, grupo_id, activas=True):
+    extra = " AND r.estado != 'cancelada'" if activas else ""
+    return [
+        fila_reserva(con, f)
+        for f in con.execute(
+            CONSULTA_RESERVAS + f" WHERE r.grupo_id = ?{extra} ORDER BY r.llegada, c.id, d.nombre",
+            (grupo_id,),
+        )
+    ]
+
+
+def grupo_de_unidad(con, rid):
+    fila = con.execute("SELECT grupo_id FROM reservas WHERE id = ?", (rid,)).fetchone()
+    if not fila:
+        raise HTTPException(404, "Unidad inexistente")
+    return fila["grupo_id"]
+
+
+@app.get("/api/admin/grupos/{grupo_id}")
+def detalle_grupo(grupo_id: str, u=Depends(usuario_actual)):
+    """La reserva completa: cabecera, unidades, pagos, adjuntos e historial."""
+    con = db.conectar()
+    try:
+        todas = filas_del_grupo(con, grupo_id, activas=False)
+        if not todas:
+            raise HTTPException(404, "Reserva inexistente")
+        activas = [f for f in todas if f["estado"] != "cancelada"]
+        # una reserva cancelada entera muestra lo que tenía (sin las que ya se habían quitado)
+        unidades = activas or [f for f in todas if f["cancel_motivo"] != "quitada"] or todas
+        ref = unidades[0]
+        ids = [f["id"] for f in todas]
+        marcas = ",".join("?" * len(ids))
+        pagos = [
+            dict(p)
+            for p in con.execute(
+                f"""SELECT p.*, d.nombre AS depto, c.nombre AS complejo FROM pagos p
+                    JOIN reservas r ON r.id = p.reserva_id
+                    JOIN departamentos d ON d.id = r.depto_id
+                    JOIN complejos c ON c.id = d.complejo_id
+                    WHERE p.reserva_id IN ({marcas}) ORDER BY p.fecha, p.id""",
+                ids,
+            )
+        ]
+        historial = [
+            dict(h)
+            for h in con.execute(
+                f"""SELECT * FROM historial WHERE entidad = 'reserva' AND entidad_id IN ({marcas})
+                      AND fecha >= ?
+                    ORDER BY fecha DESC, id DESC LIMIT 50""",
+                # el id de una reserva borrada puede reusarse: solo lo posterior al alta
+                ids + [min(f["creado"] for f in todas)],
+            )
+        ]
+        total = round(sum(f["tarifa_total"] for f in unidades), 2)
+        pagado = round(sum(p["monto"] for p in pagos), 2)
+        return {
+            "grupo_id": grupo_id,
+            "numero": min(ids),
+            "cabecera": {k: ref[k] for k in CAMPOS_CABECERA},
+            "estado": "cancelada" if not activas else ref["estado"],
+            "empresa": ref["empresa"],
+            "llegada": min(f["llegada"] for f in unidades),
+            "salida": max(f["salida"] for f in unidades),
+            "unidades": unidades,
+            "quitadas": [f for f in todas if f["estado"] == "cancelada"] if activas
+                        else [f for f in todas if f["cancel_motivo"] == "quitada"],
+            "cancel_motivo": "" if activas else ref["cancel_motivo"],
+            "cancel_nota": "" if activas else ref["cancel_nota"],
+            "pagos": pagos,
+            "adjuntos": adjuntos_de(con, ids),
+            "historial": historial,
+            "tarifa_total": total,
+            "pagado": pagado,
+            "saldo": round(total - pagado, 2),
+            "creado_por": min(todas, key=lambda f: f["id"])["creado_por"],
+            "creado": min(f["creado"] for f in todas),
+            "modificado": max(f["modificado"] for f in todas),
+        }
+    finally:
+        con.close()
+
+
+class CabeceraDatos(BaseModel):
+    tipo: str = "reserva"
+    empresa_id: int | None = None
+    huesped: str = ""
+    edades_menores: str = ""
+    motivo: str = ""
+    mascotas: str = ""
+    requerimientos: str = ""
+    telefono: str = ""
+    email: str = ""
+    datos_facturacion: str = ""
+    estado: str = "sin_sena"
+    venc_sena: str | None = None
+    moneda: str = "ARS"
+    origen: str = ""
+    facturacion: str = "pendiente"
+    nro_factura: str = ""
+    notas: str = ""
+
+
+@app.put("/api/admin/grupos/{grupo_id}")
+def editar_grupo(grupo_id: str, datos: CabeceraDatos, u=Depends(usuario_actual)):
+    """Cambia los datos de la reserva (titular, estado, facturación...) en
+    todas sus unidades a la vez."""
+    if datos.estado not in ("sin_sena", "con_sena"):
+        raise HTTPException(400, "Estado inválido (para cancelar usá el botón Cancelar)")
+    if datos.tipo not in TIPOS:
+        raise HTTPException(400, "Tipo inválido")
+    if datos.tipo == "reserva" and not datos.huesped.strip():
+        raise HTTPException(400, "Falta el nombre del huésped o referencia")
+    cab = cabecera_de(datos)
+    con = db.conectar()
+    try:
+        n = con.execute(
+            "SELECT count(*) FROM reservas WHERE grupo_id = ? AND estado != 'cancelada'", (grupo_id,)
+        ).fetchone()[0]
+        if not n:
+            raise HTTPException(404, "Reserva inexistente o cancelada")
+        asignaciones = ", ".join(f"{k} = ?" for k in CAMPOS_CABECERA)
+        con.execute(
+            f"UPDATE reservas SET {asignaciones}, modificado = ? WHERE grupo_id = ? AND estado != 'cancelada'",
+            [cab[k] for k in CAMPOS_CABECERA] + [db.ahora(), grupo_id],
+        )
+        primera = con.execute("SELECT min(id) FROM reservas WHERE grupo_id = ?", (grupo_id,)).fetchone()[0]
+        registrar(con, u["usuario"], "editar", "reserva", primera,
+                  f"{cab['huesped'] or cab['tipo']} [{cab['estado']}]")
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id)
+    return detalle_grupo(grupo_id, u)
+
+
+@app.post("/api/admin/grupos/{grupo_id}/unidades")
+def agregar_unidades(grupo_id: str, unidades: list[UnidadDatos], u=Depends(usuario_actual)):
+    """Suma unidades a una reserva existente. Pueden ser de cualquier complejo
+    y tener sus propias fechas."""
+    if not unidades:
+        raise HTTPException(400, "No hay unidades para agregar")
+    con = db.conectar()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        ref = con.execute(
+            "SELECT * FROM reservas WHERE grupo_id = ? AND estado != 'cancelada' ORDER BY id LIMIT 1",
+            (grupo_id,),
+        ).fetchone()
+        if not ref:
+            raise HTTPException(404, "Reserva inexistente o cancelada")
+        cab = cabecera_de(dict(ref))
+        ids = []
+        for un in unidades:
+            validar_fechas(un.llegada, un.salida)
+            chequear_solapamiento(con, un.depto_id, un.llegada, un.salida)
+            ids.append(insertar_unidad(con, grupo_id, cab, un, u["usuario"]))
+        nombres = [
+            con.execute(
+                "SELECT c.nombre || ' · ' || d.nombre FROM departamentos d JOIN complejos c ON c.id = d.complejo_id WHERE d.id = ?",
+                (un.depto_id,),
+            ).fetchone()[0]
+            for un in unidades
+        ]
+        registrar(con, u["usuario"], "agregar unidad", "reserva", ref["id"], ", ".join(nombres))
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id)
+    return detalle_grupo(grupo_id, u)
+
+
+@app.put("/api/admin/unidades/{rid}")
+def editar_unidad(rid: int, datos: UnidadDatos, u=Depends(usuario_actual)):
+    """Cambia de depto (de cualquier complejo), de fechas, de pax o de tarifa
+    una unidad de la reserva."""
+    validar_fechas(datos.llegada, datos.salida)
+    con = db.conectar()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        previa = con.execute(
+            """SELECT r.*, d.nombre AS depto, c.nombre AS complejo FROM reservas r
+               JOIN departamentos d ON d.id = r.depto_id JOIN complejos c ON c.id = d.complejo_id
+               WHERE r.id = ?""",
+            (rid,),
+        ).fetchone()
+        if not previa:
+            raise HTTPException(404, "Unidad inexistente")
+        if previa["estado"] == "cancelada":
+            raise HTTPException(400, "Esa unidad ya fue quitada de la reserva")
+        chequear_solapamiento(con, datos.depto_id, datos.llegada, datos.salida, excluir_id=rid)
+        tarifa = datos.tarifa_total
+        if tarifa is None:
+            tarifa = (calcular_tarifa(con, datos.depto_id, datos.llegada, datos.salida)
+                      if previa["tipo"] == "reserva" else 0)
+        con.execute(
+            """UPDATE reservas SET depto_id = ?, llegada = ?, salida = ?, adultos = ?, menores = ?,
+                 tarifa_total = ?, modificado = ? WHERE id = ?""",
+            (datos.depto_id, datos.llegada, datos.salida, datos.adultos, datos.menores,
+             tarifa, db.ahora(), rid),
+        )
+        nuevo = con.execute(
+            "SELECT c.nombre || ' · ' || d.nombre FROM departamentos d JOIN complejos c ON c.id = d.complejo_id WHERE d.id = ?",
+            (datos.depto_id,),
+        ).fetchone()[0]
+        cambios = []
+        if datos.depto_id != previa["depto_id"]:
+            cambios.append(f"{previa['complejo']} · {previa['depto']} → {nuevo}")
+        if (datos.llegada, datos.salida) != (previa["llegada"], previa["salida"]):
+            cambios.append(f"{previa['llegada']}→{previa['salida']} pasa a {datos.llegada}→{datos.salida}")
+        registrar(con, u["usuario"], "editar unidad", "reserva", rid, "; ".join(cambios) or nuevo)
+        con.commit()
+        grupo_id = previa["grupo_id"]
+        fechas_previas = (previa["llegada"], previa["salida"])
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id, fechas_extra=fechas_previas)
+    return detalle_grupo(grupo_id, u)
+
+
+@app.post("/api/admin/unidades/{rid}/quitar")
+def quitar_unidad(rid: int, u=Depends(usuario_actual)):
+    """Saca una unidad de la reserva (queda cancelada y el depto, libre). Sus
+    pagos pasan a otra unidad del grupo para que no se pierdan del saldo."""
+    con = db.conectar()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        grupo_id = grupo_de_unidad(con, rid)
+        otras = con.execute(
+            "SELECT id FROM reservas WHERE grupo_id = ? AND estado != 'cancelada' AND id != ? ORDER BY id",
+            (grupo_id, rid),
+        ).fetchall()
+        if not otras:
+            raise HTTPException(400, "Es la única unidad de la reserva: para liberarla, cancelá la reserva.")
+        movidos = con.execute(
+            "UPDATE pagos SET reserva_id = ? WHERE reserva_id = ?", (otras[0]["id"], rid)
+        ).rowcount
+        con.execute(
+            "UPDATE reservas SET estado = 'cancelada', cancel_motivo = 'quitada', modificado = ? WHERE id = ?",
+            (db.ahora(), rid),
+        )
+        registrar(con, u["usuario"], "quitar unidad", "reserva", rid,
+                  f"{movidos} pago(s) pasados a #{otras[0]['id']}" if movidos else "")
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id)
+    return detalle_grupo(grupo_id, u)
 
 
 @app.delete("/api/admin/pagos/{pid}")

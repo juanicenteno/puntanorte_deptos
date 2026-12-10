@@ -111,6 +111,9 @@ CREATE TABLE IF NOT EXISTS reservas (
         CHECK (facturacion IN ('pendiente', 'facturada', 'no_aplica')),
     nro_factura TEXT NOT NULL DEFAULT '',
     notas TEXT NOT NULL DEFAULT '',
+    -- si está cancelada: por qué (ver MOTIVOS_CANCELACION en app.py)
+    cancel_motivo TEXT NOT NULL DEFAULT '',
+    cancel_nota TEXT NOT NULL DEFAULT '',
     creado_por TEXT NOT NULL DEFAULT '',
     creado TEXT NOT NULL,
     modificado TEXT NOT NULL
@@ -156,6 +159,8 @@ CREATE TABLE IF NOT EXISTS historial (
 """
 
 # ─── inventario real (informe operativo) ────────────────────────────
+CAMAS_INDIA = "1 matrimonial + 1 sofá cama + 1 cama nido"
+
 # (nombre, ubicación, publicado, [(unidad, tipología, camas, pax, vendible)])
 SEED_COMPLEJOS = [
     ("Carmela", "Playas Doradas", 1, [
@@ -184,11 +189,16 @@ SEED_COMPLEJOS = [
         ("Centro 01", "Monoambiente", "1 matrimonial", 2, 1),
         ("Centro 02", "1 dormitorio", "1 matrimonial", 2, 1),
     ]),
-    # Se gestiona internamente; no se publica en la web
-    ("Las Grutas", "Las Grutas", 0, [
-        (f"Depto {n}", "", "", 4, 1) for n in range(1, 9)
+    # Complejo "India", en Las Grutas: seis monoambientes para cuatro
+    ("India", "Las Grutas", 1, [
+        (f"Mono {n:02d}", "Monoambiente", CAMAS_INDIA, 4, 1) for n in range(1, 7)
     ]),
 ]
+
+# Estadía mínima por complejo, en noches (los que no figuran: sin mínimo).
+# Es orientativa: el formulario de reserva la avisa, pero no impide cargar
+# una estadía más corta.
+MINIMO_NOCHES = {"India": 3}
 
 # Tarifas NETAS por departamento y por noche, por (complejo, tipología).
 # El precio que se cobra es el neto + IVA. Tienen que coincidir con las de
@@ -202,6 +212,7 @@ TARIFAS_NETAS = {
     ("El Descanso", "2 dormitorios"): 195000,
     ("Centro de Playa", "Monoambiente"): 160000,
     ("Centro de Playa", "1 dormitorio"): 160000,
+    ("India", "Monoambiente"): 130000,
 }
 
 
@@ -276,6 +287,8 @@ def migrar(con):
             ("telefono", "TEXT NOT NULL DEFAULT ''"),
             ("email", "TEXT NOT NULL DEFAULT ''"),
             ("datos_facturacion", "TEXT NOT NULL DEFAULT ''"),
+            ("cancel_motivo", "TEXT NOT NULL DEFAULT ''"),
+            ("cancel_nota", "TEXT NOT NULL DEFAULT ''"),
         ],
         "departamentos": [
             ("tipologia", "TEXT NOT NULL DEFAULT ''"),
@@ -283,13 +296,69 @@ def migrar(con):
             ("vendible", "INTEGER NOT NULL DEFAULT 1"),
             ("tarifa_neta", "REAL NOT NULL DEFAULT 0"),
         ],
-        "complejos": [("publicado", "INTEGER NOT NULL DEFAULT 1")],
+        "complejos": [
+            ("publicado", "INTEGER NOT NULL DEFAULT 1"),
+            ("minimo_noches", "INTEGER NOT NULL DEFAULT 1"),
+        ],
     }
     for tabla, cols in nuevas.items():
         existentes = columnas(tabla)
         for nombre, tipo in cols:
             if nombre not in existentes:
                 con.execute(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}")
+    pasar_las_grutas_a_india(con)
+    agrupar_reservas_sueltas(con)
+
+
+def agrupar_reservas_sueltas(con):
+    """Toda reserva es un grupo de unidades (filas de `reservas` con el mismo
+    grupo_id), aunque tenga una sola. Las viejas de una unidad no tenían
+    grupo: se les asigna uno propio."""
+    sueltas = con.execute("SELECT id FROM reservas WHERE grupo_id IS NULL OR grupo_id = ''").fetchall()
+    for f in sueltas:
+        con.execute("UPDATE reservas SET grupo_id = ? WHERE id = ?", (secrets.token_hex(6), f["id"]))
+    con.execute("CREATE INDEX IF NOT EXISTS ix_reservas_grupo ON reservas (grupo_id)")
+    if sueltas:
+        print(f"[db] {len(sueltas)} reserva(s) de una unidad pasaron a tener grupo propio")
+
+
+def pasar_las_grutas_a_india(con):
+    """Una sola vez: el viejo "Las Grutas" (sin publicar, 8 unidades "Depto N"
+    sin datos) pasa a ser el complejo India con sus 6 monoambientes.
+    Se renombran las unidades en lugar de crear nuevas para no romper
+    reservas que ya apunten a ellas; las que sobran quedan inactivas."""
+    fila = con.execute("SELECT id FROM complejos WHERE nombre = 'Las Grutas'").fetchone()
+    if not fila:
+        return
+    cid = fila["id"]
+    con.execute(
+        "UPDATE complejos SET nombre = 'India', ubicacion = 'Las Grutas', publicado = 1 WHERE id = ?",
+        (cid,),
+    )
+    deptos = con.execute(
+        "SELECT id FROM departamentos WHERE complejo_id = ? ORDER BY id", (cid,)
+    ).fetchall()
+    for n, d in enumerate(deptos, start=1):
+        if n <= 6:
+            con.execute(
+                """UPDATE departamentos SET nombre = ?, tipologia = 'Monoambiente', camas = ?,
+                     capacidad = 4, vendible = 1, activo = 1, tarifa_neta = 0, notas = ''
+                   WHERE id = ?""",
+                (f"Mono {n:02d}", CAMAS_INDIA, d["id"]),
+            )
+        else:
+            con.execute(
+                "UPDATE departamentos SET activo = 0, notas = 'Baja: India tiene 6 unidades' WHERE id = ?",
+                (d["id"],),
+            )
+    # faltaban unidades (la base vieja tenía menos de 6): se agregan
+    for n in range(len(deptos) + 1, 7):
+        con.execute(
+            """INSERT INTO departamentos (complejo_id, nombre, tipologia, camas, capacidad, vendible, notas)
+               VALUES (?, ?, 'Monoambiente', ?, 4, 1, '')""",
+            (cid, f"Mono {n:02d}", CAMAS_INDIA),
+        )
+    print("[db] Las Grutas pasó a ser el complejo India (6 monoambientes)")
 
 
 def cargar_tarifas(con, forzar=False):
@@ -342,6 +411,8 @@ def inicializar():
         print("Cada uno debe cambiarla al entrar.")
 
     cargar_tarifas(con)
+    for nombre, minimo in MINIMO_NOCHES.items():
+        con.execute("UPDATE complejos SET minimo_noches = ? WHERE nombre = ?", (minimo, nombre))
     con.commit()
     con.close()
 

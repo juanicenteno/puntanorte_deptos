@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { agrupar, api, fecha, iso, plata, textoDeptos, ESTADOS, TIPOS_OCUPACION } from "./api.js";
+import { agrupar, api, fecha, iso, plata, textoCancelada, textoDeptos, ESTADOS, TIPOS_OCUPACION } from "./api.js";
 import Exportar from "./Exportar.jsx";
 
 export default function Reservas({ version, complejos, abrirReserva }) {
@@ -109,7 +109,7 @@ export default function Reservas({ version, complejos, abrirReserva }) {
                   }}
                 >
                   {r.estado === "cancelada"
-                    ? ESTADOS.cancelada.nombre
+                    ? textoCancelada(r.cancel_motivo)
                     : TIPOS_OCUPACION[r.tipo]?.nombre || ESTADOS[r.estado]?.nombre}
                 </span>
               </td>
