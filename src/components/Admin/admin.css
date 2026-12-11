@@ -1896,3 +1896,59 @@ button.fila_complejo:hover {
     filter: brightness(1.12) saturate(1.15);
     box-shadow: inset 0 0 0 2px var(--navy), inset 0 0 0 4px rgba(255, 255, 255, 0.55);
 }
+
+/* ─── consumos y extras: mismo lenguaje que pagos ─────────────────── */
+.consumos {
+    border-top: 1px solid var(--line);
+    padding-top: 0.9rem;
+}
+
+.consumos h3 {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--navy-60);
+    margin-bottom: 0.6rem;
+}
+
+.consumos ul {
+    list-style: none;
+    margin-bottom: 0.6rem;
+}
+
+.consumos li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    font-size: 0.82rem;
+    padding: 0.3rem 0;
+    border-bottom: 1px dashed rgba(20, 36, 46, 0.09);
+}
+
+.consumos .quitar {
+    margin-left: auto;
+    border: none;
+    background: none;
+    color: var(--rojo);
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0 0.3rem;
+    box-shadow: none;
+}
+
+.consumo_nuevo input {
+    width: auto;
+    flex: 1;
+    min-width: 7rem;
+}
+
+.consumo_nuevo input[list] {
+    flex: 2;
+    min-width: 12rem;
+}
+
+.consumo_nuevo input.cantidad {
+    flex: 0 0 4.5rem;
+    min-width: 4.5rem;
+}

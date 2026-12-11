@@ -131,6 +131,23 @@ CREATE TABLE IF NOT EXISTS pagos (
     creado_por TEXT NOT NULL DEFAULT ''
 );
 
+-- Consumos y extras de una reserva (limpieza adicional, cochera, ropa de
+-- cama...). Se suman al total y al saldo. Van colgados de una unidad, como
+-- los pagos; si esa unidad se quita, pasan a otra de la reserva.
+CREATE TABLE IF NOT EXISTS consumos (
+    id INTEGER PRIMARY KEY,
+    reserva_id INTEGER NOT NULL REFERENCES reservas(id),
+    fecha TEXT NOT NULL,
+    concepto TEXT NOT NULL,
+    cantidad REAL NOT NULL DEFAULT 1,
+    precio REAL NOT NULL DEFAULT 0,
+    importe REAL NOT NULL DEFAULT 0,
+    creado_por TEXT NOT NULL DEFAULT '',
+    creado TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_consumos_reserva ON consumos (reserva_id);
+
 -- Archivos adjuntos a una reserva (facturas, comprobantes). El archivo en sí
 -- vive en crm/data/adjuntos/; acá queda el registro.
 CREATE TABLE IF NOT EXISTS adjuntos (

@@ -67,10 +67,14 @@ export function agrupar(lista) {
       unidades: usar,
       deptos: usar.map((r) => (complejos.length > 1 ? `${r.complejo} · ${r.depto}` : r.depto)),
       complejos,
-      tarifa_total: round2(usar.reduce((s, r) => s + r.tarifa_total, 0)),
+      // total = estadía + consumos (los consumos de unidades quitadas también se mudan)
+      tarifa_total: round2(usar.reduce((s, r) => s + r.tarifa_total, 0) + filas.reduce((s, r) => s + (r.consumos || 0), 0)),
       // los pagos de unidades quitadas se mudan a otra del grupo, así que se suman todas
       pagado: round2(filas.reduce((s, r) => s + r.pagado, 0)),
-      saldo: round2(usar.reduce((s, r) => s + r.tarifa_total, 0) - filas.reduce((s, r) => s + r.pagado, 0)),
+      saldo: round2(
+        usar.reduce((s, r) => s + r.tarifa_total, 0) +
+        filas.reduce((s, r) => s + (r.consumos || 0) - r.pagado, 0)
+      ),
     };
   });
 }

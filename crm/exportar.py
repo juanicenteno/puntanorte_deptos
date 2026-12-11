@@ -149,7 +149,7 @@ def resumen(d):
         c = por_complejo.setdefault(r["complejo"], {
             "unidades": 0, "noches": 0, "ingresos": 0.0, "reservas": 0})
         c["noches"] += noches_de(r, d["desde"], d["hasta"])
-        c["ingresos"] += r["tarifa_total"]
+        c["ingresos"] += r.get("total", r["tarifa_total"])  # estadía + consumos
         c["reservas"] += 1
     for nombre, c in por_complejo.items():
         tope = c["unidades"] * dias
@@ -169,7 +169,7 @@ def resumen(d):
         "ocupacion": (noches / disponibles * 100) if disponibles else 0,
         "reservas": len(ventas),
         "canceladas": len([r for r in d["reservas"] if r["estado"] == "cancelada"]),
-        "ingresos": sum(r["tarifa_total"] for r in ventas),
+        "ingresos": sum(r.get("total", r["tarifa_total"]) for r in ventas),
         "cobrado": sum(r["pagado"] for r in ventas),
         "por_cobrar": sum(r["saldo"] for r in ventas),
         "sin_facturar": sum(1 for r in ventas if r["facturacion"] == "pendiente"),
@@ -268,7 +268,7 @@ def _hoja_reservas(wb, d):
         ("N°", 7), ("Titular", 24), ("Empresa", 20), ("Complejo", 15), ("Unidad", 12),
         ("Tipología", 18), ("Estado", 17), ("Check-in", 11), ("Check-out", 11),
         ("Noches", 8), ("Adultos", 8), ("Menores", 8), ("Motivo", 10),
-        ("Tarifa", 14), ("Pagado", 13), ("Saldo", 13), ("Facturación", 14),
+        ("Tarifa", 14), ("Consumos", 12), ("Pagado", 13), ("Saldo", 13), ("Facturación", 14),
         ("Origen", 13), ("Adjuntos", 9), ("Cargó", 12), ("Observaciones", 34),
     ]
     for i, (titulo, ancho) in enumerate(columnas, start=1):
@@ -292,6 +292,7 @@ def _hoja_reservas(wb, d):
             r["menores"] if r["tipo"] == "reserva" else "",
             r.get("motivo") or "",
             r["tarifa_total"] if r["tipo"] == "reserva" else "",
+            r.get("consumos", 0) if r["tipo"] == "reserva" else "",
             r["pagado"] if r["tipo"] == "reserva" else "",
             r["saldo"] if r["tipo"] == "reserva" else "",
             {"pendiente": "Pendiente", "facturada": f"Facturada {r.get('nro_factura','')}".strip(),
@@ -303,7 +304,7 @@ def _hoja_reservas(wb, d):
             c = ws.cell(row=f, column=i, value=v)
             c.font = Font(size=9)
             c.border = BORDE
-            if i in (14, 15, 16):
+            if i in (14, 15, 16, 17):
                 c.number_format = '"$"#,##0'
         color = COLOR_TIPO.get(r["tipo"]) or COLOR_ESTADO.get(r["estado"], "")
         if color:
@@ -318,7 +319,7 @@ def _hoja_reservas(wb, d):
     if f > 2:
         ws.auto_filter.ref = f"A1:{get_column_letter(len(columnas))}{f - 1}"
         # totales al pie
-        for col, etiqueta in [(13, "TOTALES"), (14, None), (15, None), (16, None)]:
+        for col, etiqueta in [(13, "TOTALES"), (14, None), (15, None), (16, None), (17, None)]:
             c = ws.cell(row=f, column=col)
             if etiqueta:
                 c.value = etiqueta
@@ -502,7 +503,7 @@ def informe_html(d, res):
             f"<td>{_f(r['llegada'])}</td><td>{_f(r['salida'])}</td>"
             f"<td class='num'>{noches_de(r)}</td>"
             f"<td><span class='chip' style='background:#{color}'>{etiqueta_estado(r)}</span></td>"
-            f"<td class='num'>{plata(r['tarifa_total']) if es_reserva else '—'}</td>"
+            f"<td class='num'>{plata(r.get('total', r['tarifa_total'])) if es_reserva else '—'}</td>"
             f"<td class='num'>{plata(r['saldo']) if es_reserva else '—'}</td>"
             f"<td>{_e(r.get('origen'))}</td>"
             f"<td>{_e(r.get('creado_por'))}</td>"

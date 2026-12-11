@@ -188,7 +188,12 @@ def fila_reserva(con, fila):
     r["pagado"] = con.execute(
         "SELECT COALESCE(SUM(monto), 0) FROM pagos WHERE reserva_id = ?", (r["id"],)
     ).fetchone()[0]
-    r["saldo"] = round(r["tarifa_total"] - r["pagado"], 2)
+    r["consumos"] = con.execute(
+        "SELECT COALESCE(SUM(importe), 0) FROM consumos WHERE reserva_id = ?", (r["id"],)
+    ).fetchone()[0]
+    # total = estadía + consumos; tarifa_total queda como el precio de la estadía
+    r["total"] = round(r["tarifa_total"] + r["consumos"], 2)
+    r["saldo"] = round(r["total"] - r["pagado"], 2)
     return r
 
 
@@ -453,7 +458,7 @@ def detalle_reserva(rid: int, u=Depends(usuario_actual)):
             "cantidad": len(hermanos),
             "deptos": [f"{h['complejo']} · {h['depto']}" for h in hermanos],
             "ids": [h["id"] for h in hermanos],
-            "tarifa_total": round(sum(h["tarifa_total"] for h in hermanos), 2),
+            "tarifa_total": round(sum(h["total"] for h in hermanos), 2),
             "pagado": round(sum(h["pagado"] for h in hermanos), 2),
             "saldo": round(sum(h["saldo"] for h in hermanos), 2),
         }
@@ -796,6 +801,64 @@ def reactivar_grupo(grupo_id: str, u=Depends(usuario_actual)):
     return detalle_grupo(grupo_id, u)
 
 
+class ConsumoDatos(BaseModel):
+    fecha: str
+    concepto: str = Field(min_length=1, max_length=200)
+    cantidad: float = Field(default=1, gt=0)
+    precio: float = Field(ge=0)
+
+
+@app.post("/api/admin/grupos/{grupo_id}/consumos")
+def agregar_consumo(grupo_id: str, datos: ConsumoDatos, u=Depends(usuario_actual)):
+    """Un extra de la reserva (limpieza, cochera...): suma al total y al saldo."""
+    concepto = datos.concepto.strip()
+    if not concepto:
+        raise HTTPException(400, "Falta el concepto")
+    try:
+        dt.date.fromisoformat(datos.fecha)
+    except ValueError:
+        raise HTTPException(400, "Fecha inválida")
+    importe = round(datos.cantidad * datos.precio, 2)
+    con = db.conectar()
+    try:
+        fila = con.execute(
+            "SELECT min(id) FROM reservas WHERE grupo_id = ? AND estado != 'cancelada'", (grupo_id,)
+        ).fetchone()
+        if not fila or fila[0] is None:
+            raise HTTPException(404, "Reserva inexistente o cancelada")
+        con.execute(
+            """INSERT INTO consumos (reserva_id, fecha, concepto, cantidad, precio, importe, creado_por, creado)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (fila[0], datos.fecha, concepto, datos.cantidad, datos.precio, importe, u["usuario"], db.ahora()),
+        )
+        cant = f"{datos.cantidad:g} x " if datos.cantidad != 1 else ""
+        registrar(con, u["usuario"], "consumo", "reserva", fila[0], f"{cant}{concepto}: {importe:g}")
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=grupo_id)
+    return detalle_grupo(grupo_id, u)
+
+
+@app.delete("/api/admin/consumos/{cid}")
+def borrar_consumo(cid: int, u=Depends(usuario_actual)):
+    con = db.conectar()
+    try:
+        fila = con.execute(
+            "SELECT x.*, r.grupo_id FROM consumos x JOIN reservas r ON r.id = x.reserva_id WHERE x.id = ?", (cid,)
+        ).fetchone()
+        if not fila:
+            raise HTTPException(404, "Consumo inexistente")
+        con.execute("DELETE FROM consumos WHERE id = ?", (cid,))
+        registrar(con, u["usuario"], "borrar consumo", "reserva", fila["reserva_id"],
+                  f"{fila['concepto']}: {fila['importe']:g}")
+        con.commit()
+    finally:
+        con.close()
+    sincronizar(grupo_id=fila["grupo_id"])
+    return detalle_grupo(fila["grupo_id"], u)
+
+
 class NotaDatos(BaseModel):
     texto: str = Field(min_length=1, max_length=2000)
 
@@ -827,7 +890,8 @@ def repartir_pago(con, filas, monto):
     pesos = []
     for rid in ids:
         tarifa, pagado = con.execute(
-            """SELECT r.tarifa_total, COALESCE((SELECT SUM(monto) FROM pagos WHERE reserva_id = r.id), 0)
+            """SELECT r.tarifa_total + COALESCE((SELECT SUM(importe) FROM consumos WHERE reserva_id = r.id), 0),
+                      COALESCE((SELECT SUM(monto) FROM pagos WHERE reserva_id = r.id), 0)
                FROM reservas r WHERE r.id = ?""",
             (rid,),
         ).fetchone()
@@ -947,7 +1011,20 @@ def detalle_grupo(grupo_id: str, u=Depends(usuario_actual)):
                 ids + [min(f["creado"] for f in todas)],
             )
         ]
-        total = round(sum(f["tarifa_total"] for f in unidades), 2)
+        consumos = [
+            dict(x)
+            for x in con.execute(
+                f"""SELECT x.*, d.nombre AS depto, c.nombre AS complejo FROM consumos x
+                    JOIN reservas r ON r.id = x.reserva_id
+                    JOIN departamentos d ON d.id = r.depto_id
+                    JOIN complejos c ON c.id = d.complejo_id
+                    WHERE x.reserva_id IN ({marcas}) ORDER BY x.fecha, x.id""",
+                ids,
+            )
+        ]
+        estadia = round(sum(f["tarifa_total"] for f in unidades), 2)
+        total_consumos = round(sum(x["importe"] for x in consumos), 2)
+        total = round(estadia + total_consumos, 2)
         pagado = round(sum(p["monto"] for p in pagos), 2)
         return {
             "grupo_id": grupo_id,
@@ -965,6 +1042,9 @@ def detalle_grupo(grupo_id: str, u=Depends(usuario_actual)):
             "pagos": pagos,
             "adjuntos": adjuntos_de(con, ids),
             "historial": historial,
+            "consumos": consumos,
+            "estadia": estadia,
+            "total_consumos": total_consumos,
             "tarifa_total": total,
             "pagado": pagado,
             "saldo": round(total - pagado, 2),
@@ -1130,6 +1210,7 @@ def quitar_unidad(rid: int, u=Depends(usuario_actual)):
         movidos = con.execute(
             "UPDATE pagos SET reserva_id = ? WHERE reserva_id = ?", (otras[0]["id"], rid)
         ).rowcount
+        con.execute("UPDATE consumos SET reserva_id = ? WHERE reserva_id = ?", (otras[0]["id"], rid))
         con.execute(
             "UPDATE reservas SET estado = 'cancelada', cancel_motivo = 'quitada', modificado = ? WHERE id = ?",
             (db.ahora(), rid),
@@ -1175,7 +1256,11 @@ def listar_empresas(u=Depends(usuario_actual)):
     con = db.conectar()
     filas = con.execute(
         """SELECT e.*,
-              (SELECT COALESCE(SUM(r.tarifa_total), 0) - COALESCE((
+              (SELECT COALESCE(SUM(r.tarifa_total), 0)
+                    + COALESCE((SELECT SUM(x.importe) FROM consumos x
+                                JOIN reservas r3 ON r3.id = x.reserva_id
+                                WHERE r3.empresa_id = e.id AND r3.estado != 'cancelada'), 0)
+                    - COALESCE((
                    SELECT SUM(p.monto) FROM pagos p
                    JOIN reservas r2 ON r2.id = p.reserva_id
                    WHERE r2.empresa_id = e.id AND r2.estado != 'cancelada'), 0)
@@ -1426,8 +1511,14 @@ def ver_voucher(rid: int, sin_precio: int = 0, u=Depends(usuario_actual)):
             f"SELECT * FROM pagos WHERE reserva_id IN ({marcas}) ORDER BY fecha", ids
         )
     ]
+    consumos = [
+        dict(x)
+        for x in con.execute(
+            f"SELECT * FROM consumos WHERE reserva_id IN ({marcas}) ORDER BY fecha, id", ids
+        )
+    ]
     con.close()
-    return HTMLResponse(voucher.html_voucher(r, unidades, pagos, sin_precio=bool(sin_precio)))
+    return HTMLResponse(voucher.html_voucher(r, unidades, pagos, sin_precio=bool(sin_precio), consumos=consumos))
 
 
 # ────────────────────────────────────────────────────────── usuarios (solo admin)

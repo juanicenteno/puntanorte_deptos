@@ -153,7 +153,8 @@ def fila(r):
         "" if ocupacion else r.get("menores", ""),
         _f(r.get("llegada")), _f(r.get("salida")), noches,
         r.get("motivo", ""), estado,
-        "" if ocupacion else r.get("tarifa_total", 0),
+        # estadía + consumos: así "Tarifa total" - "Pagado" da el saldo
+        "" if ocupacion else r.get("total", r.get("tarifa_total", 0)),
         "" if ocupacion else r.get("pagado", 0),
         "" if ocupacion else r.get("saldo", 0),
         facturacion, r.get("origen", ""), r.get("notas", ""),

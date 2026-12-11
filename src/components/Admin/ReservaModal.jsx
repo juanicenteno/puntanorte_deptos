@@ -55,6 +55,19 @@ const CABECERA_VACIA = {
   notas: "",
 };
 
+// sugerencias para el concepto de un consumo (se puede escribir cualquier otro)
+const CONCEPTOS_CONSUMO = [
+  "Limpieza adicional",
+  "Cochera",
+  "Ropa de cama",
+  "Toallas",
+  "Late check-out",
+  "Early check-in",
+  "Cuna",
+  "Mascota",
+  "Rotura / faltante",
+];
+
 // cómo se lee cada acción del historial en el seguimiento
 const TEXTO_ACCION = {
   crear: "cargó la reserva",
@@ -70,6 +83,8 @@ const TEXTO_ACCION = {
   adjuntar: "adjuntó un archivo",
   "borrar adjunto": "borró un archivo",
   "borrar pago": "borró un pago",
+  consumo: "cargó un consumo",
+  "borrar consumo": "borró un consumo",
 };
 
 let claveLocal = 0;
@@ -110,6 +125,8 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
   const [huboCambios, setHuboCambios] = useState(false); // para refrescar el panel al cerrar
   const [pago, setPago] = useState({ fecha: iso(new Date()), monto: "", metodo: "", nota: "" });
   const [subiendo, setSubiendo] = useState(false);
+  const consumoVacio = () => ({ fecha: iso(new Date()), concepto: "", cantidad: "1", precio: "" });
+  const [consumo, setConsumo] = useState(consumoVacio);
   const [cancelando, setCancelando] = useState(null); // null o {motivo, nota}
   const [nota, setNota] = useState("");
 
@@ -288,6 +305,22 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
       body: JSON.stringify({ ...pago, monto: Number(pago.monto) }),
     }))
       setPago({ fecha: iso(new Date()), monto: "", metodo: "", nota: "" });
+  };
+
+  const agregarConsumo = async () => {
+    if (!consumo.concepto.trim()) return setError("Falta el concepto del consumo.");
+    if (consumo.precio === "" || Number(consumo.precio) < 0) return setError("Falta el precio del consumo.");
+    if (!(Number(consumo.cantidad) > 0)) return setError("La cantidad tiene que ser mayor que cero.");
+    if (await operar(`/grupos/${grupoId}/consumos`, {
+      method: "POST",
+      body: JSON.stringify({ ...consumo, cantidad: Number(consumo.cantidad), precio: Number(consumo.precio) }),
+    }))
+      setConsumo(consumoVacio());
+  };
+
+  const borrarConsumo = async (x) => {
+    if (!confirm(`¿Borrar "${x.concepto}" (${plata(x.importe, moneda)})?`)) return;
+    await operar(`/consumos/${x.id}`, { method: "DELETE" });
   };
 
   const subirArchivo = async (e) => {
@@ -487,7 +520,7 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
               {!esBloqueo && unidades.length > 1 && (
                 <tfoot>
                   <tr>
-                    <td colSpan="3">Total</td>
+                    <td colSpan="3">Estadía</td>
                     <td className="num"><b>{plata(totalUnidades, moneda)}</b></td>
                     {editando && <td className={`num ${detalle.saldo > 0 ? "rojo" : "verde"}`}><b>{plata(detalle.saldo, moneda)}</b></td>}
                     <td />
@@ -661,6 +694,52 @@ export default function ReservaModal({ inicial, deptos, empresas, alCerrar, alGu
             <textarea rows="2" value={cab.notas} onChange={campo("notas")} />
           </label>
         </section>
+
+        {/* ── consumos y extras (suman al total y al saldo) ────────── */}
+        {editando && !esBloqueo && (
+          <section className="consumos">
+            <h3>
+              Consumos y extras
+              {detalle.consumos?.length > 0 && <> — {plata(detalle.total_consumos, moneda)}</>}
+            </h3>
+            {detalle.consumos?.length > 0 ? (
+              <ul>
+                {detalle.consumos.map((x) => (
+                  <li key={x.id}>
+                    {fecha(x.fecha)} — <b>{x.concepto}</b>
+                    {x.cantidad !== 1 && <span className="gris"> · {x.cantidad} × {plata(x.precio, moneda)}</span>}
+                    {" "}— <b>{plata(x.importe, moneda)}</b>
+                    <span className="gris"> ({x.creado_por})</span>
+                    {!cancelada && (
+                      <button type="button" className="quitar" onClick={() => borrarConsumo(x)}
+                              title="Borrar consumo">✕</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="gris chico">Sin consumos. Limpieza extra, cochera, ropa de cama... se suman al saldo.</p>
+            )}
+            {!cancelada && (
+              <div className="fila consumo_nuevo">
+                <input type="date" value={consumo.fecha} onChange={(e) => setConsumo({ ...consumo, fecha: e.target.value })} />
+                <input list="conceptos_consumo" placeholder="Concepto" value={consumo.concepto} maxLength={200}
+                       onChange={(e) => setConsumo({ ...consumo, concepto: e.target.value })} />
+                <datalist id="conceptos_consumo">
+                  {CONCEPTOS_CONSUMO.map((c) => <option key={c} value={c} />)}
+                </datalist>
+                <input type="number" className="cantidad" min="0" step="1" title="Cantidad" value={consumo.cantidad}
+                       onChange={(e) => setConsumo({ ...consumo, cantidad: e.target.value })} />
+                <input type="number" placeholder="Precio" min="0" step="0.01" value={consumo.precio}
+                       onChange={(e) => setConsumo({ ...consumo, precio: e.target.value })} />
+                <button type="button" onClick={agregarConsumo}>
+                  Agregar{Number(consumo.cantidad) > 1 && consumo.precio !== ""
+                    ? ` (${plata(Number(consumo.cantidad) * Number(consumo.precio), moneda)})` : ""}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* ── 3. pagos (solo reservas guardadas) ───────────────────── */}
         {editando && !esBloqueo && (

@@ -100,12 +100,13 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 """
 
 
-def html_voucher(r, unidades, pagos, sin_precio=False):
+def html_voucher(r, unidades, pagos, sin_precio=False, consumos=()):
     """r: la reserva (dict). unidades: filas del grupo. pagos: lista de pagos.
     sin_precio: para el huésped o la empresa que no tiene que ver montos;
-    saca importes, totales, pagos y el estado de pago."""
+    saca importes, totales, pagos, consumos y el estado de pago.
+    consumos: los extras de la reserva (limpieza, cochera...), suman al total."""
     moneda = r.get("moneda", "ARS")
-    total = sum(u["tarifa_total"] for u in unidades)
+    total = sum(u["tarifa_total"] for u in unidades) + sum(x["importe"] for x in consumos)
     pagado = sum(p["monto"] for p in pagos)
     saldo = round(total - pagado, 2)
     neto = round(total / (1 + db.IVA))
@@ -143,6 +144,18 @@ def html_voucher(r, unidades, pagos, sin_precio=False):
             f"<td class='num'>{noches}</td>"
             + ("" if sin_precio else f"<td class='num'>{plata(u['tarifa_total'], moneda)}</td>")
             + "</tr>"
+        )
+
+    filas_consumos = ""
+    for x in ([] if sin_precio else consumos):
+        cant = f"{x['cantidad']:g} × {plata(x['precio'], moneda)}" if x["cantidad"] != 1 else ""
+        filas_consumos += (
+            "<tr>"
+            f"<td>{fecha_larga(x['fecha'])}</td>"
+            f"<td>{_e(x['concepto'])}</td>"
+            f"<td class='num'>{cant}</td>"
+            f"<td class='num'>{plata(x['importe'], moneda)}</td>"
+            "</tr>"
         )
 
     filas_pagos = ""
@@ -232,6 +245,7 @@ def html_voucher(r, unidades, pagos, sin_precio=False):
 
   {totales}
 
+  {"<h2>Consumos y extras</h2><table><thead><tr><th>Fecha</th><th>Concepto</th><th class='num'>Cantidad</th><th class='num'>Importe</th></tr></thead><tbody>" + filas_consumos + "</tbody></table>" if filas_consumos else ""}
   {"<h2>Pagos recibidos</h2><table><thead><tr><th>Fecha</th><th>Medio</th><th class='num'>Importe</th></tr></thead><tbody>" + filas_pagos + "</tbody></table>" if filas_pagos else ""}
 
   <h2>Condiciones</h2>
