@@ -244,7 +244,7 @@ NEGOCIO = {
     "nombre": "Punta Norte Deptos",
     "web": "puntanortedeptos.com",
     "email": "reservas@puntanortedeptos.com",  # TODO: la casilla real
-    "whatsapp": "+54 9 3764 80-4006",
+    "whatsapp": "+54 9 11 7684-8037",
     "direccion": "Playas Doradas, Sierra Grande, Río Negro, Argentina",
     "check_in": "14:00",
     "check_out": "10:00",

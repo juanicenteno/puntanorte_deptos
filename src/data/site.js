@@ -11,8 +11,8 @@ export const SITE = {
     'disponibilidad y tarifas.',
   url: 'https://puntanortedeptos.com',
 
-  whatsapp: '5493764804006',
-  whatsappDisplay: '+54 9 3764 80-4006',
+  whatsapp: '5491176848037', //+54 9 11 7684-8037
+  whatsappDisplay: '+54 9 11 7684-8037',
 
   // TODO: confirmar la casilla real (el dominio ya es puntanortedeptos.com)
   email: 'reservas@puntanortedeptos.com',
