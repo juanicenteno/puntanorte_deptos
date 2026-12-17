@@ -29,7 +29,7 @@ const msg = encodeURIComponent("Hola, quiero consultar sobre Playas Doradas.");
 
 <Layout title={title} description={description} jsonLd={jsonLd}>
     <section class="destino_hero sup_oscura">
-        <img src="/img/hero.webp" alt="Playas Doradas, Río Negro" width="1920" height="1080" />
+        <img src="/img/carmela/jardin-al-mar.jpg" alt="Playas Doradas, Río Negro" width="1280" height="960" />
         <div class="destino_hero_text">
             <span class="eyebrow reveal">El destino</span>
             <h1>{DESTINO.nombre}</h1>
@@ -121,6 +121,8 @@ const msg = encodeURIComponent("Hola, quiero consultar sobre Playas Doradas.");
         width: 100%;
         height: 24rem;
         object-fit: cover;
+        /* encuadre alto: el mar está en el tercio superior de la foto */
+        object-position: center 25%;
         opacity: 0.45;
     }
 
