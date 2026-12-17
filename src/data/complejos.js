@@ -48,11 +48,24 @@ export const COMPLEJOS = [
     coords: '-41.6231393,-65.0252525',
     mapsUrl: 'https://maps.app.goo.gl/4nC6gWkS8cob7xKYA',
     mapsQuery: 'Playas Doradas, Río Negro, Argentina',
-    imagen: '/img/carmela-1.webp',
-    galeria: ['/img/carmela-1.webp', '/img/carmela-2.webp'],
+    imagen: '/img/carmela/vista-al-mar.jpg',
+    galeria: [
+      '/img/carmela/vista-al-mar.jpg',
+      '/img/carmela/jardin-al-mar.jpg',
+      '/img/carmela/complejo.jpg',
+      '/img/carmela/living-comedor.jpg',
+      '/img/carmela/living-cocina.jpg',
+      '/img/carmela/comedor.jpg',
+      '/img/carmela/dormitorio.jpg',
+      '/img/carmela/dormitorio-tres-camas.jpg',
+      '/img/carmela/parrilla.jpg',
+      '/img/carmela/bano-vanitory.jpg',
+      '/img/carmela/bano-banera.jpg',
+      '/img/carmela/bano.jpg',
+    ],
     tipologias: [
-      { id: '1-dorm', nombre: '1 dormitorio', neto: 195000 },
-      { id: '2-dorm', nombre: '2 dormitorios', neto: 220000 },
+      { id: '1-dorm', nombre: '1 dormitorio', neto: 165750 },
+      { id: '2-dorm', nombre: '2 dormitorios', neto: 187000 },
     ],
     unidades: [
       { nombre: 'Depa 01', tipo: '1 dormitorio', tipologia: '1-dorm', camas: '1 matrimonial + 2 sillones', pax: 4, vendible: true },
@@ -111,8 +124,8 @@ export const COMPLEJOS = [
       '/img/descanso/depa-08-bano.webp',
     ],
     tipologias: [
-      { id: 'mono', nombre: 'Monoambiente', neto: 180000 },
-      { id: '2-dorm', nombre: '2 dormitorios', neto: 195000 },
+      { id: 'mono', nombre: 'Monoambiente', neto: 153000 },
+      { id: '2-dorm', nombre: '2 dormitorios', neto: 165750 },
     ],
     unidades: [
       { nombre: 'Mono 01', tipo: 'Monoambiente', tipologia: 'mono', camas: '3 individuales', pax: 3, vendible: true },
@@ -173,8 +186,8 @@ export const COMPLEJOS = [
       '/img/centro/bano.webp',
     ],
     tipologias: [
-      { id: 'mono', nombre: 'Monoambiente', neto: 160000 },
-      { id: '1-dorm', nombre: '1 dormitorio', neto: 160000 },
+      { id: 'mono', nombre: 'Monoambiente', neto: 136000 },
+      { id: '1-dorm', nombre: '1 dormitorio', neto: 136000 },
     ],
     // Nombres provisorios hasta que los confirmen los dueños
     unidades: [
@@ -220,7 +233,7 @@ export const COMPLEJOS = [
       '/img/india/cama.webp',
       '/img/india/fachada-2.webp',
     ],
-    tipologias: [{ id: 'mono', nombre: 'Monoambiente', neto: 130000 }],
+    tipologias: [{ id: 'mono', nombre: 'Monoambiente', neto: 110500 }],
     unidades: [1, 2, 3, 4, 5, 6].map((n) => ({
       nombre: `Mono 0${n}`,
       tipo: 'Monoambiente',
