@@ -222,14 +222,14 @@ MINIMO_NOCHES = {"India": 3}
 # la web (src/data/complejos.js), que es lo que ve el cliente.
 IVA = 0.21
 TARIFAS_NETAS = {
-    ("Carmela", "1 dormitorio"): 195000,
-    ("Carmela", "2 dormitorios"): 220000,
-    ("El Descanso", "Monoambiente"): 180000,
-    ("El Descanso", "Monoambiente amplio"): 180000,
-    ("El Descanso", "2 dormitorios"): 195000,
-    ("Centro de Playa", "Monoambiente"): 160000,
-    ("Centro de Playa", "1 dormitorio"): 160000,
-    ("India", "Monoambiente"): 130000,
+    ("Carmela", "1 dormitorio"): 165750,
+    ("Carmela", "2 dormitorios"): 187000,
+    ("El Descanso", "Monoambiente"): 153000,
+    ("El Descanso", "Monoambiente amplio"): 153000,
+    ("El Descanso", "2 dormitorios"): 165750,
+    ("Centro de Playa", "Monoambiente"): 136000,
+    ("Centro de Playa", "1 dormitorio"): 136000,
+    ("India", "Monoambiente"): 110500,
 }
 
 

@@ -205,13 +205,13 @@ def hoja_referencias(wb, filas):
     titulo(f, "TARIFAS POR DEPARTAMENTO, POR NOCHE"); f += 1
     linea(f, "Complejo / tipología", "Neto", "Final con IVA (lo que se cobra)"); f += 1
     tarifas = [
-        ("El Descanso · Monoambiente", 180000),
-        ("El Descanso · 2 dormitorios", 195000),
-        ("Carmela · 1 dormitorio", 195000),
-        ("Carmela · 2 dormitorios", 220000),
-        ("Centro de Playa · Monoambiente", 160000),
-        ("Centro de Playa · 1 dormitorio", 160000),
-        ("India (Las Grutas) · Monoambiente", 130000),
+        ("El Descanso · Monoambiente", 153000),
+        ("El Descanso · 2 dormitorios", 165750),
+        ("Carmela · 1 dormitorio", 165750),
+        ("Carmela · 2 dormitorios", 187000),
+        ("Centro de Playa · Monoambiente", 136000),
+        ("Centro de Playa · 1 dormitorio", 136000),
+        ("India (Las Grutas) · Monoambiente", 110500),
     ]
     for nombre, neto in tarifas:
         ws.cell(row=f, column=1, value=nombre).font = Font(size=10)
